@@ -74,3 +74,12 @@ Run #2: https://github.com/dejay58/KI-JuMa/actions/runs/48488981249 — verify u
 Für aktuelle Apple-Uploads wurde macos-26 mit expliziter Xcode-/SDK-26-Prüfung vorbereitet (Apple-Anforderung seit 28. April 2026). Dieser Toolchain-Wechsel muss erneut gebaut werden. Neues Signing-Verfahren: dauerhafter RSA-Schlüssel als IOS_SIGNING_KEY_PEM, vorhandenes passendes Distribution-Zertifikat wiederfinden, nur bei Bedarf neu erstellen, Profil über Apple abrufen/erstellen, temporäres P12 auf Runner. Kein GitHub-Schreibtoken im Workflow, kein Signing-Branch, keine Signierungs-Artifacts. Apple-Team-API-Key noch nicht vorhanden. Environment-Konfiguration per Projekt-Token HTTP403; keine erfolgreichen Schutzregeln behaupten.
 
 Lokale Ruby-Hilfstests prüfen Schlüssel-Roundtrip, CSR-Signatur, passenden/falschen Schlüssel und Ablaufdatum. Ruby-Syntax und actionlint 1.7.12 erfolgreich. Apple-Rollen, Zertifikatsanlage, Profil-/Entitlement-Kompatibilität und Upload sind noch ungetestet. Die vorherige manuelle P12-Anleitung ist historisch; APPLE-SETUP.md beschreibt den aktuellen Weg.
+
+
+## Bestehendes Zertifikat wiederverwenden statt Zertifikatskontingent belasten
+
+Erster TestFlight-Lauf 48499652520 stoppte bei Apple HTTP409: bereits vorhandenes Distribution-Zertifikat oder offene Anfrage. Kein signiertes Archiv/Upload. Lesende Prüfung zeigte mehrere vorhandene Zertifikate, keines passend zum zunächst generierten neuen Schlüssel.
+
+Nach expliziter Nutzerfreigabe wurde über einen temporären GitHub-Workflow ein vorhandenes Distribution-P12 mit Passwort direkt aus einem anderen eigenen Projekt nach MaJu-Secrets übertragen. P12/Passwort, Key-Match und Ablauf geprüft; Zertifikatfingerprint mit bestehendem Apple-Zertifikat abgeglichen. Quellprojekt-Dateibaum vor und nach Transfer per Git-Tree-SHA identisch, Originalsecret-Metadaten unverändert, temporärer Workflow/Transferzugang entfernt. Keine Secretwerte lokal heruntergeladen oder als Artifact ausgegeben.
+
+Aktueller MaJu-Signierungsweg importiert das vorhandene P12 (auch Legacy-OpenSSL-Export unterstützt), prüft Schlüssel/Team/Gültigkeit und findet genau das Zertifikat bei Apple wieder. Keine Certificate.create-/Revoke-Aktion mehr. Nur eigenes MaJu-Profil darf erstellt werden. Neue Ruby-Tests für P12-Roundtrip und Ablehnung eines falschen Passworts bestanden; Syntax und actionlint erfolgreich. Signierter Build/Upload nach diesem Wechsel noch nicht bestätigt.

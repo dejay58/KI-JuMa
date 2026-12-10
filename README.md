@@ -20,13 +20,13 @@ Keine lokale Node-/Xcode-Installation und kein EAS-Konto erforderlich. Node/Ruby
 Workflow nur manuell vom Standardbranch:
 
 - **native-check**: native Gerätekompilierung ohne Apple-Secrets und ohne Signierung.
-- **testflight**: Apple-Zertifikat/Profil mit einem dauerhaften Secret-Schlüssel erstellen bzw. wiederverwenden, signieren und zu Apple hochladen. Noch benötigter Apple-Team-API-Zugang und sichere Einrichtung: [APPLE-SETUP.md](APPLE-SETUP.md).
+- **testflight**: vorhandenes Distribution-P12 aus Secrets verwenden, eigenes MaJu-Profil erzeugen/abrufen, signieren und zu Apple hochladen. Im aktuellen Weg niemals Zertifikate neu erstellen/widerrufen. Details: [APPLE-SETUP.md](APPLE-SETUP.md).
 
 Keine Signierungs-Branches, keine Zertifikate oder privaten Projektnotizen im Repository, nur lesender GITHUB_TOKEN. Keine IPA-Artifacts. Bei Public besonders auf Workflow-Änderungen achten; Signing-Environment schützen und niemals untrusted PR-Code mit Secrets ausführen. Details und benötigte Variablen/Secrets in START-HIER.md.
 
 ## Status / Grenzen
 
-Quellcode-Tests, Expo-Prebuild und JS-Bündelung wurden lokal geprüft. **Nativer GitHub-Gerätebuild ohne Signierung unter Xcode 16.4 bestätigt.** Neuer Xcode-26-Build, Apple-Signierung, TestFlight-Upload und iPhone-Inferenztest stehen noch aus. Der erste erfolgreiche Kompilierungstest ist noch kein Beweis für ausreichenden RAM oder Modellkompatibilität.
+Quellcode-Tests, Expo-Prebuild und JS-Bündelung wurden lokal geprüft. **Nativer GitHub-Gerätebuild ohne Signierung unter Xcode 16.4 bestätigt.** Auch der Xcode-26-Build ist bestätigt; Apple-Signierung, TestFlight-Upload und iPhone-Inferenztest stehen noch aus. Der erste erfolgreiche Kompilierungstest ist noch kein Beweis für ausreichenden RAM oder Modellkompatibilität.
 
 Downloads derzeit nur im Vordergrund und ohne dauerhafte Wiederaufnahme. Chatdateien mit iOS-Dateischutz, vom iCloud-Backup ausgeschlossen; keine zusätzliche DB-Verschlüsselung, Face ID oder Exportfunktion. Keine Telemetrie/OTA-Updates vorgesehen. Bekannte npm-Audit-Befunde siehe TESTSTATUS.md/AUDIT.json: privater Machbarkeitstest, kein produktionsreifer Release.
 

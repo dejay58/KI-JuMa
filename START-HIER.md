@@ -23,13 +23,13 @@ Dafür weder Node.js auf Windows installieren noch einen Apple- oder Arena-Key e
 - Keine IPA-/Signierungs-Archive als öffentlich abrufbare Workflow-Artifacts veröffentlichen.
 - Private Projektnotizen, Tokens, P8/P12 und Profile niemals hochladen. `.gitignore` schützt nicht vor einem bewussten Browser-/API-Upload.
 
-## 3. TestFlight ohne manuelles P12 auf Windows
+## 3. TestFlight mit vorhandener Signierung
 
-**Aktuelle Schritt-für-Schritt-Anleitung: [APPLE-SETUP.md](APPLE-SETUP.md).**
+**Aktueller Ablauf: [APPLE-SETUP.md](APPLE-SETUP.md).**
 
-Der dauerhafte Signierschlüssel ist als GitHub-Secret IOS_SIGNING_KEY_PEM vorbereitet. Mit einem vom Nutzer selbst bei Apple erstellten Team-API-Key kann der neue Workflow das passende Zertifikat und Provisioning-Profil automatisch erstellen/abrufen. Noch fehlen ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8 als GitHub-Secrets. Der erstmalige automatische Zertifikatsaufbau braucht entsprechende Admin-Rechte; Apple-Team-Keys sind nicht auf diese eine App beschränkbar. Kein Apple-Passwort/Key im Chat.
+Apple-API-Secrets und vorhandenes P12/Passwort wurden eingerichtet. Der Workflow verwendet dieses bestehende Distribution-Zertifikat, ohne neue Zertifikate zu erzeugen oder andere zu widerrufen. Für MaJu wird nur ein eigenes App-Store-Provisioning-Profil erstellt/abgerufen. Kein Signierungsbranch, kein GitHub-Schreibtoken im Build, kein manuelles Herunterladen der Secretwerte nötig. Die Umgebung apple-signing im GitHub-Browser schützen.
 
-Die frühere Anleitung mit IOS_P12_BASE64 / IOS_P12_PASSWORD / IOS_PROFILE_BASE64 ist ersetzt. Kein Signing-Branch und kein zusätzlicher GitHub-PAT im Runner nötig. Secrets/Environment-Freigabe und Apple-Validierung sind vor Deployment zu beachten. Der neue macos-26-Lauf benötigt Xcode/SDK >=26; alter Kompilierungserfolg unter Xcode 16.4 allein genügt nicht für aktuelle App-Store-Connect-Uploads.
+Der Xcode-26-Prüflauf ist erfolgreich. Signierter Export, Upload zu Apple und Hardware-Inferenz müssen getrennt bestätigt werden.
 
 ## 4. Echter Offline-Test
 

@@ -19,7 +19,7 @@ end
 
 default_platform(:ios)
 platform :ios do
-  desc 'Zertifikat/Profil mit dauerhaftem Secret-Schlüssel einrichten, signieren und zu TestFlight hochladen'
+  desc 'Vorhandenes Distribution-P12 verwenden, eigenes MaJu-Profil einrichten und zu TestFlight hochladen'
   lane :testflight do
     bundle = required('BUNDLE_ID')
     team = required('APPLE_TEAM_ID')
@@ -33,21 +33,22 @@ platform :ios do
         api = apple_api
         require 'spaceship'
         Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(**api)
-        key = MaJuSigning.key(required('IOS_SIGNING_KEY_PEM'))
-        # Reuse a valid certificate with this exact public key; never create a fresh key on every runner.
-        certificates = Spaceship::ConnectAPI::Certificate.all(filter: {certificateType: 'DISTRIBUTION'})
+        imported_path = File.join(dir, 'imported.p12')
+        File.write(imported_path, Base64.strict_decode64(required('IOS_P12_BASE64').gsub(/\s/, '')), mode: 'wb', perm: 0600)
+        key, imported_certificate = MaJuSigning.read_bundle(imported_path, ENV.fetch('IOS_P12_PASSWORD', ''))
+        UI.user_error!('P12-Zertifikat/Schlüssel fehlt, passt nicht oder ist abgelaufen.') unless key && imported_certificate && MaJuSigning.matches?(imported_certificate, key)
+        # Read-only certificate lookup: NEVER create or revoke a certificate in this imported mode.
+        certificates = Spaceship::ConnectAPI::Certificate.all(filter: {certificateType: 'DISTRIBUTION,IOS_DISTRIBUTION'})
         chosen = certificates.find do |item|
           next false unless item.certificate_content
           candidate = OpenSSL::X509::Certificate.new(Base64.decode64(item.certificate_content))
-          MaJuSigning.matches?(candidate, key)
+          candidate.to_der == imported_certificate.to_der && MaJuSigning.matches?(candidate, key)
         end
-        unless chosen
-          UI.important('Kein gültiges Zertifikat für den dauerhaft gespeicherten MaJu-Schlüssel gefunden. Apple Distribution wird angelegt. Bestehende Zertifikate werden NICHT widerrufen.')
-          chosen = Spaceship::ConnectAPI::Certificate.create(certificate_type: 'DISTRIBUTION', csr_content: MaJuSigning.csr(key))
-        end
-        certificate = OpenSSL::X509::Certificate.new(Base64.decode64(chosen.certificate_content))
-        UI.user_error!('Zertifikat stimmt nicht mit dem gespeicherten Schlüssel überein.') unless MaJuSigning.matches?(certificate, key)
+        UI.user_error!('Vorhandenes P12-Zertifikat nicht als gültiges Apple-Distribution-Zertifikat im Team gefunden. Kein neues Zertifikat beantragt.') unless chosen
+        certificate = imported_certificate
         UI.user_error!('Zertifikat gehört nicht zum angegebenen Team.') unless certificate.subject.to_a.any? { |entry| entry[0] == 'OU' && entry[1] == team }
+        signing_identity = certificate.subject.to_a.find { |entry| entry[0] == 'CN' }&.at(1)
+        UI.user_error!('Zertifikatsname fehlt.') unless signing_identity
         cert = File.join(dir, 'distribution.p12')
         File.write(cert, OpenSSL::PKCS12.create(password, 'MaJu Distribution', key, certificate).to_der, mode: 'wb', perm: 0600)
         create_keychain(name: keychain, password: password, default_keychain: true, unlock: true, timeout: 7200, lock_when_sleeps: false)
@@ -70,7 +71,7 @@ platform :ios do
         project_root = File.expand_path('..', __dir__)
         update_code_signing_settings(use_automatic_signing: false,
           path: File.join(project_root, 'ios/MaJu.xcodeproj'), team_id: team,
-          code_sign_identity: 'Apple Distribution', profile_name: data.fetch('Name'),
+          code_sign_identity: signing_identity, profile_name: data.fetch('Name'),
           bundle_identifier: bundle, build_configurations: ['Release'])
         ipa = build_app(workspace: File.join(project_root, 'ios/MaJu.xcworkspace'), scheme: 'MaJu',
           configuration: 'Release', clean: true, export_method: 'app-store', export_team_id: team,
