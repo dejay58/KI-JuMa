@@ -83,3 +83,8 @@ Erster TestFlight-Lauf 48499652520 stoppte bei Apple HTTP409: bereits vorhandene
 Nach expliziter Nutzerfreigabe wurde über einen temporären GitHub-Workflow ein vorhandenes Distribution-P12 mit Passwort direkt aus einem anderen eigenen Projekt nach MaJu-Secrets übertragen. P12/Passwort, Key-Match und Ablauf geprüft; Zertifikatfingerprint mit bestehendem Apple-Zertifikat abgeglichen. Quellprojekt-Dateibaum vor und nach Transfer per Git-Tree-SHA identisch, Originalsecret-Metadaten unverändert, temporärer Workflow/Transferzugang entfernt. Keine Secretwerte lokal heruntergeladen oder als Artifact ausgegeben.
 
 Aktueller MaJu-Signierungsweg importiert das vorhandene P12 (auch Legacy-OpenSSL-Export unterstützt), prüft Schlüssel/Team/Gültigkeit und findet genau das Zertifikat bei Apple wieder. Keine Certificate.create-/Revoke-Aktion mehr. Nur eigenes MaJu-Profil darf erstellt werden. Neue Ruby-Tests für P12-Roundtrip und Ablehnung eines falschen Passworts bestanden; Syntax und actionlint erfolgreich. Signierter Build/Upload nach diesem Wechsel noch nicht bestätigt.
+
+
+## Intel-Runner auf ausdrücklichen Nutzerwunsch
+
+Deployment #5 (48577834903) hatte verify erfolgreich abgeschlossen; ios wartete noch queued auf macos-26. Keine Diagnose, dass zwingend Überlastung die Ursache ist. Auf Nutzerwunsch wird der macOS-Job auf den Standardrunner **macos-26-intel** umgestellt, mit Prüfung auf x86_64 sowie weiterhin Xcode >=26. Das ändert die Buildmaschine, nicht das ARM64-iPhone-Geräteziel. Keine kostenpflichtigen Large-/XL-Runner. Neuer Intel-Build noch nicht bestätigt; vorhandene x86_64-darwin-/ruby-Lockfile-Plattformen bleiben unverändert.
