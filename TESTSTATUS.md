@@ -1,0 +1,60 @@
+# MaJu 0.1.0 — Prüfstatus
+
+## Bestanden in dieser Erstellungsumgebung (Linux)
+
+- `npm run typecheck`: TypeScript ohne Fehler.
+- `npm test`: 8 Tests bestanden. Abgedeckt sind Kontextkürzung, Überlänge, Abbruch vor Generierung sowie SSE-Frames über Chunkgrenzen, CRLF und Abschluss ohne Leerzeile.
+- `expo-doctor`: 18 von 18 Prüfungen bestanden.
+- `expo prebuild --platform ios --no-install`: natives Xcode-Projekt mit Plugins, iOS-16-Mindestziel, New Architecture und beiden Memory-Entitlements erzeugt.
+- `expo export --platform ios`: iOS-Hermes-JavaScript-Bundle erfolgreich erstellt.
+- Gewünschte Modellartefakte anhand Hugging-Face-API-Metadaten festgehalten: Dateiname, Repository-Revision, Bytes und SHA-256. **Kein mehrgigabytegroßer Modell-Download hier ausgeführt.**
+- Im vendorten llama.cpp-Quellstand sind `qwen35` und `lfm3` als Architekturen vorhanden. Das ist kein Beweis für fehlerfreie Inferenz der konkreten Quants auf iOS.
+- Die beiden nativen Download-Artefakt-URLs der gepinnten llama.rn-Version antworten auf HEAD mit HTTP 200. Die Binärartefakte selbst wurden hier nicht installiert/kompiliert.
+
+## Nicht ausgeführt / nicht bewiesen
+
+- CocoaPods-Installation oder Xcode-Kompilierung auf macOS.
+- Apple-Signierung, GitHub-macOS-Build, Upload, TestFlight-Installation.
+- Modellinitialisierung und Token-Streaming auf einem physischen iPhone 14.
+- Peak-RAM, Tokenrate, Wärmeentwicklung, Langzeitstabilität, Background-/Jetsam-Verhalten.
+- Authentifizierter Arena-API-Aufruf und Streaming im iOS-Netzwerkstack. Es wurde kein API-Key angefordert oder verwendet.
+- Netzwerk-/Datenschutz-Audit auf dem Gerät.
+- Native Dateischutz-/Backup-Eigenschaften auf physischem Gerät überprüft.
+- Barrierefreiheitsabnahme mit VoiceOver/Dynamic Type auf echtem Gerät.
+
+**Diese offenen Punkte sind der Zweck des ersten nativen Testbuilds, kein behaupteter Erfolg.**
+
+## Abhängigkeiten und Sicherheit
+
+`AUDIT.json` enthält den vollständigen letzten maschinellen Bericht von `npm audit --omit=dev`. Stand dieser Lieferung: **32 Meldungen: 30 moderat, 2 hoch**, darunter `tar` und eine weitergereichte Meldung in `@expo/cli`. Dass npm sie auch bei `--omit=dev` listet, ist wichtig; die Build-Werkzeuge werden hier durch Expo als normale Abhängigkeiten eingebunden. Daraus folgt weder, dass alle Befunde die iOS-Laufzeit betreffen, noch dass sie ignoriert werden dürfen.
+
+Sicherheitskorrekturen für `postcss` und `image-size` sind fest überschrieben. Eine erzwungene Aktualisierung auf tar 8 wurde tatsächlich ausprobiert und wegen einer inkompatiblen Streaming-API in Expo Prebuild wieder verworfen. Mit tar 7.5.24 funktionieren Prebuild und JS-Bündelung, es bleiben jedoch Audit-Meldungen offen. React Native wird einheitlich auf 0.81.5 gehalten, damit keine zweite inkompatible native RN-Kopie eingeschleust wird.
+
+Vor Produktionsnutzung/öffentlicher Verteilung ist die Expo-/React-Native-Werkzeugkette auf eine kompatible, gepatchte Kombination zu aktualisieren und vollständig erneut nativ zu testen. Bis dahin nur eigener kontrollierter Machbarkeitstest; keine fremden Templates, Archive oder Pull-Request-Workflows mit Signier-/Expo-Zugangsdaten ausführen. Nicht blind `npm audit fix --force` benutzen. Ein grüner Expo-Doctor ersetzt keine Sicherheitsprüfung.
+
+Die llama.rn-Version `0.13.0-rc.13` ist eine **Vorabversion**. Sie wurde bewusst gepinnt, weil der enthaltene Quellstand beide gewünschten Architekturen kennt; die native Eignung bleibt zu verifizieren.
+
+## Bewusster Umfang dieses Teststandes
+
+- Downloads: Vordergrund, keine dauerhafte Wiederaufnahme, kein WLAN-Zwang; ausdrücklicher Datenverbrauchshinweis vor Start.
+- Kein automatischer Cloud-Fallback.
+- Lokale Chats mit iOS-Dateischutz; keine zusätzliche Datenbankverschlüsselung, Face ID oder Exportfunktion.
+- „Unzensiert“ ist keine Garantie für jede Antwort und keine Zusage für Cloud-Modelle.
+- Keine öffentliche App-Store-/Lizenz-/Compliance-Freigabe.
+
+
+## Umstellung auf GitHub-only
+
+Der bisherige EAS-Workflow und seine Konfigurationsdateien wurden entfernt. Der neue Workflow nutzt GitHubs macOS-Runner und fastlane. Ein Lauf kann ohne Apple-Secrets zuerst nur nativ kompilieren; Signing-Setup und TestFlight sind getrennte manuell wählbare Aufgaben. Native Checks sind **noch nicht auf GitHub ausgeführt**.
+
+Fastfile-Ruby-Syntax und YAML-Struktur wurden lokal geprüft; Node-Codeprüfungen und JS-Bündelung laufen weiterhin durch. Das macOS-Xcode-Projekt wird mit eigener Bundle ID aus GitHub-Variablen generiert. Gemfile.lock fixiert fastlane/CocoaPods samt Abhängigkeiten. Das ist kein Ersatz für den ersten echten GitHub-Lauf.
+
+Apple-Team-API-Schlüssel für das Signing-Bootstrap sind weitreichend. Es wird kein persönlicher GitHub-Token angefordert, sondern der kurzlebige Workflow-Token für einen verschlüsselten Signing-Branch im selben privaten Repository verwendet. Signierungsdateien nicht unverschlüsselt hochladen; Secrets nicht in Logs, Chat oder Issues teilen. GitHub- und Apple-Berechtigungen, Zertifikatslimits und Entitlements können den ersten Lauf blockieren und müssen anhand konkreter Fehler geprüft werden.
+
+Zusätzlich wurde der neue GitHub-Actions-Workflow mit **actionlint 1.7.7** ohne Befund geprüft (ShellCheck/Pyflakes dabei deaktiviert). Die Ruby-Syntaxprüfung für fastlane ist erfolgreich. Acht bestehende Unit-Tests und TypeScript laufen nach der Umstellung unverändert durch. Expo Prebuild mit einer Test-Bundle-ID wurde erneut erfolgreich ausgeführt. Kein authentifizierter Apple-Aufruf wurde gemacht.
+
+## Aktueller Public-Repository-Weg (ersetzt frühere Signing-Branch-Anleitung)
+
+Auf ausdrücklichen Nutzerwunsch bleibt das Zielrepository öffentlich. Der bisherige match-/Signing-Branch-Ansatz wurde entfernt. Aktueller Workflow: native-check ohne Secrets; testflight mit vorhandenem P12, dessen Passwort und App-Store-Profil aus geschützten GitHub-Secrets. Nur lesende Repository-Berechtigung; kein Upload von IPA-/Signing-Artifacts. Die Signaturmaterialien sind noch nicht eingerichtet. Kein automatischer Signing-Bootstrap im öffentlichen Repository.
+
+Nach dieser Anpassung: Ruby-Syntax und actionlint ohne Befund geprüft. Keine nativen macOS-/Apple-Tests dadurch ersetzt. Historische Notizen über match/setup-signing oben beschreiben ausschließlich den verworfenen privaten Ansatz.

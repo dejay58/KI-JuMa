@@ -1,0 +1,24 @@
+node_modules/
+.expo/
+ios/
+android/
+dist/
+build/
+*.gguf
+*.p8
+*.p12
+*.mobileprovision
+.env*
+*.ipa
+*.log
+.DS_Store
+output/
+vendor/
+.bundle/
+fastlane/report.xml
+fastlane/README.md
+*.xcarchive
+*.keychain*
+
+# Lokales privates Projektgedächtnis — niemals hochladen
+.private/

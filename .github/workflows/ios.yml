@@ -1,0 +1,123 @@
+name: MaJu — GitHub zu TestFlight
+run-name: "MaJu / ${{ inputs.task }} / #${{ github.run_number }}"
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Zuerst native-check ohne Schlüssel; testflight benötigt Zertifikat/Profil in Secrets'
+        type: choice
+        required: true
+        default: native-check
+        options:
+          - native-check
+          - testflight
+permissions:
+  contents: read
+concurrency:
+  group: maju-ios
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RNLLAMA_SKIP_POSTINSTALL: '1'
+      BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+      TASK: ${{ inputs.task }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+      - run: node scripts/validate-github.cjs
+      - run: npm ci
+      - run: npm run typecheck && npm test
+  ios:
+    needs: verify
+    runs-on: macos-15
+    timeout-minutes: 100
+    environment: ${{ inputs.task == 'testflight' && 'apple-signing' || 'native-check' }}
+    permissions:
+      contents: read
+    env:
+      BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+      MAJU_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+      CI: '1'
+      FASTLANE_SKIP_UPDATE_CHECK: '1'
+      FASTLANE_HIDE_CHANGELOG: '1'
+      FASTLANE_OPT_OUT_USAGE: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Xcode-Version protokollieren
+        run: xcodebuild -version
+      - name: Native Bibliotheken installieren
+        env:
+          RNLLAMA_SKIP_POSTINSTALL: '0'
+        run: npm ci
+      - name: Natives Xcode-Projekt erzeugen
+        run: npx expo prebuild --platform ios --no-install
+      - name: CocoaPods installieren
+        run: cd ios && bundle exec pod install
+      - name: Echten Geräte-Build ohne Signierung kompilieren
+        if: inputs.task == 'native-check'
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/MaJu.xcworkspace -scheme MaJu \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/MaJuDerivedData" \
+            CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/maju-native-build.log"
+      - name: Signierungs-Secrets prüfen
+        if: inputs.task == 'testflight'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 IOS_P12_BASE64 IOS_P12_PASSWORD IOS_PROFILE_BASE64; do
+            if [ -z "${!name}" ]; then echo "Secret $name im Environment apple-signing fehlt. Siehe START-HIER.md."; exit 1; fi
+          done
+      - name: Signieren, archivieren und zu TestFlight hochladen
+        if: inputs.task == 'testflight'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: bundle exec fastlane ios testflight
+      - name: Ergebnis zusammenfassen
+        if: success()
+        env:
+          TASK: ${{ inputs.task }}
+        run: |
+          if [ "$TASK" = "native-check" ]; then
+            echo '## Nativer iOS-Code kompiliert (ohne Signierung). Noch keine installierbare App und kein Inferenznachweis.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '## Upload an Apple abgeschlossen. Verarbeitung und interne TestFlight-Zuweisung in App Store Connect prüfen. Offline-Inferenz anschließend auf dem iPhone testen.' >> "$GITHUB_STEP_SUMMARY"
+          fi

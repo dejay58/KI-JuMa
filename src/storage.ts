@@ -1,0 +1,39 @@
+import * as RNFS from '@dr.pogodin/react-native-fs';
+import type {Chat} from './types';
+export const ROOT = `${RNFS.LibraryDirectoryPath}/MaJu`;
+export const MODEL_DIR = `${ROOT}/models`;
+export async function prepareStorage() {
+  await RNFS.mkdir(ROOT, {NSURLIsExcludedFromBackupKey:true, NSFileProtectionKey:'NSFileProtectionCompleteUntilFirstUserAuthentication'});
+  await RNFS.mkdir(MODEL_DIR, {NSURLIsExcludedFromBackupKey:true, NSFileProtectionKey:'NSFileProtectionCompleteUntilFirstUserAuthentication'});
+  for (const f of await RNFS.readDir(MODEL_DIR)) {
+    if(f.name.endsWith('.part')) await RNFS.unlink(f.path);
+  }
+}
+function validChats(value:unknown): value is Chat[] {
+  return Array.isArray(value) && value.every(c => c && typeof c.id==='string' && typeof c.title==='string' && typeof c.updated==='number' && ['private','cloud'].includes(c.mode) && Array.isArray(c.messages) && c.messages.every((m:any)=>typeof m.id==='string' && ['user','assistant'].includes(m.role) && typeof m.content==='string'));
+}
+export async function readChats():Promise<Chat[]> {
+  const files=(await RNFS.readDir(ROOT)).filter(f=>f.name.startsWith('chats-')&&f.name.endsWith('.json')).sort((a,b)=>b.name.localeCompare(a.name));
+  for(const f of files){
+    try {const value:unknown=JSON.parse(await RNFS.readFile(f.path,'utf8'));if(validChats(value))return value;}catch{}
+  }
+  if(files.length)throw new Error('Lokaler Chatspeicher ist beschädigt. Dateien bleiben unverändert erhalten.');
+  return [];
+}
+let writes = Promise.resolve();
+let sequence=0;
+export function writeChats(chats:Chat[]) {
+  const text=JSON.stringify(chats);
+  const task=writes.catch(()=>{}).then(async()=>{
+    const name=`chats-${Date.now()}-${String(sequence++).padStart(6,'0')}`;
+    const tmp=`${ROOT}/${name}.tmp`;
+    await RNFS.writeFile(tmp,text,{encoding:'utf8',NSFileProtectionKey:'NSFileProtectionCompleteUntilFirstUserAuthentication'});
+    // Destination is unique: iOS moveFile does not replace an existing file.
+    await RNFS.moveFile(tmp,`${ROOT}/${name}.json`);
+    // Retain only the committed snapshot: deleted conversations must not remain in an old backup.
+    for(const f of await RNFS.readDir(ROOT)) {
+      if(f.name.startsWith('chats-') && f.name!==`${name}.json`)await RNFS.unlink(f.path);
+    }
+  });
+  writes=task; return task;
+}
