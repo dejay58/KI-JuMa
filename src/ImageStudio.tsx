@@ -1,0 +1,104 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Alert,AppState,Image,Linking,NativeEventEmitter,NativeModules,Platform,Pressable,ScrollView,Share,StyleSheet,Text,TextInput,View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import * as FS from '@dr.pogodin/react-native-fs';
+import * as SecureStore from 'expo-secure-store';
+const engine=NativeModules.MaJuImages as {status:()=>Promise<boolean>;install:(p:string)=>Promise<boolean>;generate:(p:string,n:string)=>Promise<string>;cancel:()=>void;remove:()=>Promise<boolean>}|undefined;
+const MODEL_URL='https://huggingface.co/apple/coreml-stable-diffusion-v1-5-palettized/resolve/04a6a0bdd66fb8da470c14e56d762343ef579d88/coreml-stable-diffusion-v1-5-palettized_split_einsum_v2_compiled.zip';
+const MODEL_BYTES=1565721769;
+const MODEL_PAGE='https://huggingface.co/apple/coreml-stable-diffusion-v1-5-palettized';
+const SETTINGS='maju.images.settings.v1',KEY='maju.images.key.v1';
+export default function ImageStudio({onClose}:{onClose:()=>void}){
+ const [mode,setMode]=useState<'offline'|'cloud'>('offline'),[prompt,setPrompt]=useState(''),[negative,setNegative]=useState('');
+ const [installed,setInstalled]=useState(false),[busy,setBusy]=useState(''),[image,setImage]=useState(''),[error,setError]=useState('');
+ const [endpoint,setEndpoint]=useState(''),[model,setModel]=useState(''),[key,setKey]=useState(''),[loaded,setLoaded]=useState(false);
+ const running=useRef(false),download=useRef<number|undefined>(undefined),abort=useRef<AbortController|undefined>(undefined),cancelled=useRef(false),mounted=useRef(true);
+ const fail=(e:unknown)=>{if(mounted.current)setError(e instanceof Error?e.message:String(e))};
+ const stop=()=>{cancelled.current=true;if(download.current!==undefined)FS.stopDownload(download.current);abort.current?.abort();engine?.cancel()};
+ useEffect(()=>{
+  mounted.current=true;
+  let subscription:{remove:()=>void}|undefined;
+  if(engine)subscription=new NativeEventEmitter(NativeModules.MaJuImages).addListener('MaJuImageProgress',(text:string)=>{if(mounted.current)setBusy(text)});
+  void (async()=>{try{
+   const [settings,k,ok]=await Promise.all([SecureStore.getItemAsync(SETTINGS),SecureStore.getItemAsync(KEY),engine?.status()||Promise.resolve(false)]);
+   if(!mounted.current)return;
+   if(settings){const parsed=JSON.parse(settings);setEndpoint(parsed.endpoint||'');setModel(parsed.model||'')}
+   setKey(k||'');setInstalled(ok);setLoaded(true);
+  }catch(e){fail(e)}})();
+  const app=AppState.addEventListener('change',s=>{if(s!=='active')stop()});
+  return()=>{mounted.current=false;stop();subscription?.remove();app.remove()};
+ },[]);
+ const execute=async(task:()=>Promise<void>)=>{
+  if(running.current)return;running.current=true;cancelled.current=false;setError('');
+  try{await task()}catch(e){fail(e)}finally{running.current=false;download.current=undefined;abort.current=undefined;if(mounted.current)setBusy('')}
+ };
+ const install=()=>Alert.alert('Offline-Bildmodell herunterladen?', 'Download: 1,57 GB. Bitte mindestens 6 GB freien Speicher und WLAN verwenden. Modell: Stable Diffusion 1.5, 6-Bit Core ML. Die Modelllizenz (CreativeML Open RAIL-M) und Nutzungsbeschränkungen gelten. Erst nach Download und SHA-256-Prüfung wird installiert.',[
+  {text:'Abbrechen',style:'cancel'},
+  {text:'Lizenz ansehen',onPress:()=>void Linking.openURL(MODEL_PAGE)},
+  {text:'Akzeptieren & laden',onPress:()=>void execute(async()=>{
+   if(!engine)throw new Error('Native Bildengine fehlt in diesem Build.');
+   const space=await FS.getFSInfo();if(space.freeSpace<6_000_000_000)throw new Error('Mindestens 6 GB freier Speicher erforderlich.');
+   const path=FS.CachesDirectoryPath+'/maju-image-model.zip';
+   try{
+    if(await FS.exists(path))await FS.unlink(path);
+    setBusy('Bildmodell herunterladen · 0 %');
+    const job=FS.downloadFile({fromUrl:MODEL_URL,toFile:path,background:false,progressInterval:500,progress:x=>{if(mounted.current)setBusy(`Bildmodell herunterladen · ${Math.min(100,Math.round(x.bytesWritten/MODEL_BYTES*100))} %`)}});
+    download.current=job.jobId;const result=await job.promise;download.current=undefined;
+    if(cancelled.current)throw new Error('Download abgebrochen.');
+    if(result.statusCode!==200||result.bytesWritten!==MODEL_BYTES)throw new Error('Modelldownload unvollständig. Bitte erneut versuchen.');
+    await engine.install(path);setInstalled(true);
+   }finally{if(await FS.exists(path))await FS.unlink(path)}
+  })}
+ ]);
+ const save=async()=>{
+  const value=endpoint.trim();if(value){const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw new Error('HTTPS-Basis-URL ohne Zugangsdaten, Query oder Fragment eingeben, z. B. https://anbieter.example/v1.');}
+  await SecureStore.setItemAsync(SETTINGS,JSON.stringify({endpoint:value,model:model.trim()}));
+  if(key.trim())await SecureStore.setItemAsync(KEY,key.trim(),{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY});else await SecureStore.deleteItemAsync(KEY);
+ };
+ const generate=()=>{
+  if(!prompt.trim())return;
+  const run=()=>void execute(async()=>{
+   setBusy('Bildauftrag vorbereiten …');
+   if(mode==='offline'){
+    if(!engine)throw new Error('Native Bildengine fehlt.');
+    if(Number.parseInt(String(Platform.Version),10)<17)throw new Error('Offline-Bilder benötigen iOS 17 oder neuer.');
+    setImage(await engine.generate(prompt.trim(),negative.trim()));
+   }else{
+    await save();if(!endpoint.trim()||!model.trim()||!key.trim())throw new Error('Bilddienst-URL, Modell und API-Schlüssel ausfüllen.');
+    const controller=new AbortController();abort.current=controller;
+    const timer=setTimeout(()=>controller.abort(),600000);
+    try{
+     setBusy('Cloud-Bild entsteht · Anbieterregeln und Kosten gelten …');
+     const response=await fetch(endpoint.trim().replace(/\/+$/,'')+'/images/generations',{method:'POST',signal:controller.signal,headers:{Authorization:`Bearer ${key.trim()}`,'Content-Type':'application/json'},body:JSON.stringify({model:model.trim(),prompt:prompt.trim(),n:1,size:'512x512',response_format:'b64_json'})});
+     if(!response.ok)throw new Error(`Bilddienst: HTTP ${response.status}. API-Kompatibilität, Modell, Guthaben und Regeln prüfen.`);
+     const result=await response.json();const b64=result.data?.[0]?.b64_json;
+     if(typeof b64!=='string'||b64.length>40_000_000||!/^iVBORw0KGgo[A-Za-z0-9+/=\r\n]*$/.test(b64))throw new Error('Der Dienst muss ein PNG als data[0].b64_json liefern. URL-only-/andere Bildformate werden noch nicht unterstützt.');
+     if(cancelled.current)throw new Error('Abgebrochen.');
+     const folder=FS.LibraryDirectoryPath+'/Application Support/MaJuImages/cloud';await FS.mkdir(folder,{NSURLIsExcludedFromBackupKey:true});
+     const path=folder+'/'+Date.now()+'.png';await FS.writeFile(path,b64,'base64');setImage('file://'+path);
+    }finally{clearTimeout(timer)}
+   }
+  });
+  if(mode==='cloud')Alert.alert('An Bilddienst senden?',`Nur dieser Bildprompt wird an ${endpoint.trim()||'deinen Anbieter'} gesendet. Keine Chats. Es können Kosten entstehen. Ein Abbruch garantiert keine Kostenerstattung.`,[{text:'Abbrechen',style:'cancel'},{text:'Senden',onPress:run}]);else run();
+ };
+ const button=(title:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={action} style={[s.button,disabled&&{opacity:.4}]}><Text style={s.buttonText}>{title}</Text></Pressable>;
+ return <SafeAreaView style={s.page}><View style={s.header}><Text style={s.title}>Deine Bilder.</Text>{button('Schließen',onClose,!!busy)}</View><ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+ <Text style={s.note}>Experimentelle Offline-Engine · iPhone-14-Stabilität noch nicht bestätigt. Der Chat ist währenddessen entladen. Kein automatischer Cloud-Fallback.</Text>
+ <View style={s.row}>{button(mode==='offline'?'● Offline':'Offline',()=>setMode('offline'),!!busy)}{button(mode==='cloud'?'● Cloud':'Cloud',()=>setMode('cloud'),!!busy)}</View>
+ {mode==='offline'?<><Text style={s.label}>STABLE DIFFUSION 1.5 · 6-BIT · 512 × 512</Text><Text style={s.note}>20 Schritte · einmaliger Download 1,57 GB · Englisch liefert meist bessere Ergebnisse. App geöffnet lassen. Keine zusätzliche App-Inhaltsfilterung; Modelllizenz gilt.</Text>{!engine&&<Text style={s.error}>Native Engine fehlt. Dies benötigt einen neuen iOS-Build, nicht Expo Go.</Text>}{button(installed?'Bildmodell installiert':'Bildmodell herunterladen',install,!!busy||installed||!loaded||!engine)}{installed&&button('Bildmodell vom Gerät löschen',()=>Alert.alert('Bildmodell löschen?','Erzeugte Bilder bleiben erhalten.',[{text:'Abbrechen',style:'cancel'},{text:'Löschen',style:'destructive',onPress:()=>void execute(async()=>{setBusy('Bildmodell löschen …');await engine?.remove();setInstalled(false)})}]),!!busy)}</>:<>
+ <Text style={s.note}>Separater OpenAI-kompatibler Bilddienst. Erwartet POST /images/generations mit PNG-Base64-Antwort. Nicht jeder Anbieter unterstützt dies. Keine Garantie ungefilterter Ausgaben.</Text>
+ <Text style={s.label}>HTTPS-BASIS-URL (INKL. /v1, FALLS NÖTIG)</Text><TextInput editable={!busy} style={s.input} value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} placeholder="https://anbieter.example/v1"/>
+ <Text style={s.label}>BILDMODELL-ID</Text><TextInput editable={!busy} style={s.input} value={model} onChangeText={setModel} autoCapitalize="none" autoCorrect={false}/>
+ <Text style={s.label}>API-SCHLÜSSEL · NUR AUF DIESEM GERÄT</Text><TextInput editable={!busy} style={s.input} value={key} onChangeText={setKey} secureTextEntry autoCapitalize="none" autoCorrect={false}/>
+ {button('Zugang sicher speichern',()=>void execute(async()=>{setBusy('Speichern …');await save()}),!!busy||!loaded)}
+ {button('Gespeicherten Bildschlüssel entfernen',()=>void execute(async()=>{setBusy('Entfernen …');await SecureStore.deleteItemAsync(KEY);setKey('')}),!!busy)}
+ </>}
+ <Text style={s.label}>WAS SOLL AUF DEM BILD ZU SEHEN SEIN?</Text><TextInput editable={!busy} multiline style={[s.input,{minHeight:105}]} value={prompt} onChangeText={setPrompt} maxLength={4000} placeholder="A quiet mountain lake at sunrise, watercolor …"/>
+ {mode==='offline'&&<><Text style={s.label}>NEGATIV-PROMPT (OPTIONAL)</Text><TextInput editable={!busy} style={s.input} value={negative} onChangeText={setNegative} maxLength={2000} placeholder="blurry, low quality"/></>}
+ {button('Bild erzeugen',generate,!!busy||!prompt.trim()||!loaded||(mode==='offline'&&!installed))}
+ {!!busy&&<><ActivityIndicator color="#355c49"/><Text accessibilityLiveRegion="polite" style={s.note}>{busy}</Text>{button('Abbrechen',stop)}</>}
+ {!!error&&<Text selectable style={s.error}>{error}</Text>}
+ {!!image&&<><Image accessibilityLabel="Erzeugtes Bild" source={{uri:image}} style={s.image} resizeMode="contain"/>{button('Bild teilen / sichern',()=>void Share.share({url:image}).catch(fail),!!busy)}<Text style={s.note}>Das Bild liegt im privaten App-Speicher. Über Teilen kannst du es sichern. Keine automatische Foto-Berechtigung.</Text></>}
+ </ScrollView></SafeAreaView>;
+}
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#f7f6f2'},header:{padding:20,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},title:{fontFamily:Platform.OS==='ios'?'Georgia':'serif',fontSize:28,color:'#25322b'},body:{padding:22,paddingBottom:60},row:{flexDirection:'row',gap:12},label:{fontSize:10,letterSpacing:1.1,color:'#355c49',marginTop:22,marginBottom:8},note:{fontSize:12,lineHeight:19,color:'#798273',marginVertical:10},input:{backgroundColor:'#fffefa',borderWidth:1,borderColor:'#dce2d4',borderRadius:12,padding:14,fontSize:15,color:'#25322b'},button:{backgroundColor:'#355c49',padding:13,borderRadius:12,minHeight:44,marginVertical:8},buttonText:{color:'white',textAlign:'center',fontWeight:'600'},error:{color:'#9b3636',fontSize:13,lineHeight:20,marginVertical:12},image:{width:'100%',aspectRatio:1,borderRadius:16,marginTop:20}});

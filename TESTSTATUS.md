@@ -88,3 +88,8 @@ Aktueller MaJu-Signierungsweg importiert das vorhandene P12 (auch Legacy-OpenSSL
 ## Intel-Runner auf ausdrücklichen Nutzerwunsch
 
 Deployment #5 (48577834903) hatte verify erfolgreich abgeschlossen; ios wartete noch queued auf macos-26. Keine Diagnose, dass zwingend Überlastung die Ursache ist. Auf Nutzerwunsch wird der macOS-Job auf den Standardrunner **macos-26-intel** umgestellt, mit Prüfung auf x86_64 sowie weiterhin Xcode >=26. Das ändert die Buildmaschine, nicht das ARM64-iPhone-Geräteziel. Keine kostenpflichtigen Large-/XL-Runner. Neuer Intel-Build noch nicht bestätigt; vorhandene x86_64-darwin-/ruby-Lockfile-Plattformen bleiben unverändert.
+
+
+## Bildgenerierung: erste native Implementierung (Gerätetest offen)
+
+Offline-CoreML-Bridge mit Apple StableDiffusion, gepinnter Referenzmodell-ZIP/SHA256, gesicherter Installation, Fortschritt/Abbruch und LLM-Entladen integriert. Konfigurierbarer expliziter Cloud-Bilddienst (PNG-Base64) hinzugefügt. Details, Grenzen und ausstehende Abnahme: OFFLINE-BILDER.md. TypeScript, acht JS-Tests, Expo-Prebuild und lokale Ruby-Xcodeprojektintegration bestanden. Keine Swift-Kompilierung oder Offline-Bildgenerierung auf dem iPhone bestätigt.

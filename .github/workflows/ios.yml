@@ -100,6 +100,8 @@ jobs:
         run: npm ci
       - name: Natives Xcode-Projekt erzeugen
         run: npx expo prebuild --platform ios --no-install
+      - name: Native Core-ML-Bildengine integrieren
+        run: bundle exec ruby scripts/integrate-images.rb
       - name: CocoaPods installieren
         run: cd ios && bundle exec pod install
       - name: Echten Geräte-Build ohne Signierung kompilieren

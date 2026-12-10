@@ -1,7 +1,7 @@
 # Bildgenerierung — technische Vorprüfung
 
-Status: **Recherche abgeschlossen, noch keine Bildgenerierung in MaJu implementiert.**
-Der bestehende Textchat bleibt unverändert. Kein neuer TestFlight-Build nur für diese Datei.
+Status: **Native Offline- und Cloud-Implementierung vorhanden; echter iOS-Build und iPhone-Test noch offen.**
+Textchat bleibt erhalten, wird im Bildmodus aber vollständig entladen. Kein nachgewiesenes Offline-Testbild auf dem iPhone14 bisher.
 
 ## Getroffene Nutzerentscheidungen
 
@@ -27,7 +27,7 @@ Der bestehende Textchat bleibt unverändert. Kein neuer TestFlight-Build nur fü
 
 Apples README enthält iPhone14-Benchmarks für komprimierte Stable-Diffusion-Modelle und empfiehlt `reduceMemory` auf iOS. Diese fremden Messungen sind **keine MaJu-Gerätetests**. Keine Zusage konkreter Sekundenwerte, maximaler RAM-Nutzung oder garantierter Stabilität.
 
-## Was für eine echte Integration noch fehlt
+## Implementierter Umfang und verbleibende Abnahme
 
 1. Native Swift/RN-Bridge mit dauerhaftem Auftragszustand, Hintergrund-Warteschlange, Fortschritt und Abbruch.
 2. Xcode-/Expo-Prebuild-Integration des Swift-Pakets, festgelegte Revision und überprüfbare Abhängigkeiten.
@@ -41,3 +41,17 @@ Apples README enthält iPhone14-Benchmarks für komprimierte Stable-Diffusion-Mo
 ## Freigabekriterien
 
 Eine kompilierende App oder ein erzeugtes Testbild in einer anderen App reicht nicht. Erst ein lokal in MaJu auf dem iPhone14 erzeugtes Bild im Flugmodus bestätigt Offline-Inferenz. Ohne diesen Nachweis bleibt die Funktion als experimentell/ungetestet gekennzeichnet. Große Modelle gehören nicht ins GitHub-Repository; Signaturmaterial und private Projektdateien niemals hochladen.
+
+
+## Erste Implementierung
+
+- `native/MaJuImages.swift`: echte Apple StableDiffusionPipeline, CPU+Neural Engine, reduceMemory, 20 DPM-Solver-Schritte, ein Bild; Engine wird nach jedem Auftrag entladen. Fortschritt, kooperativer Abbruch, eigener serieller Worker.
+- `native/MaJuImagesBridge.m` und `scripts/integrate-images.rb`: React-Native-Bridge, festgelegte Apple-Revision ea2805dc1945be20561c77e5f6d1d9a5a637cda2 und ZIPFoundation0.9.19 im generierten Xcode-Projekt. Aufruf im GitHub-Workflow nach Prebuild. Transitive Swift-Abhängigkeiten noch nicht vollständig per eingecheckter Package.resolved fixiert.
+- `src/ImageStudio.tsx`: eigene Ansicht, Offline/Cloud strikt getrennt, LLM vor Öffnen freigegeben. Kein Fallback/Chatversand. Modell-ZIP an HF-Revision04a6a0bdd66fb8da470c14e56d762343ef579d88 gebunden, 1565721769Bytes, SHA25649a6ac1f62e12a2b3e426730d686fa466e30cba11c03b85305775714fb9814ec aus HF-LFS-Metadaten. Native Prüfung vor Installation, Zip-Slip/Symlink-/Größenschutz, Mindestfreispeicher6GB, Lizenzzustimmung. Download muss bei Abbruch neu begonnen werden (kein Resume).
+- Offline-Pipeline ohne zusätzlichen SafetyChecker, auf ausdrücklichen Nutzerwunsch. Keine Zusage beliebiger Modellausgaben; Modelllizenz gilt unverändert.
+- Cloud: HTTPS-Basis-URL, API-Key in Keychain, Modell-ID. OpenAI-kompatibler POST /images/generations, size512x512, n1, response_format b64_json. Ausschließlich PNG-Base64-Antworten unterstützt, keine fremden URL-Downloads. Nicht jeder Anbieter unterstützt diese Kombination. Prompt geht nur nach Einzelbestätigung raus; Negativprompt nur offline. Kosten können trotz Abbruch entstehen.
+- PNG-Ergebnisse im privaten App-Speicher, iCloud-Backup für Bildordner ausgeschlossen; Ergebnis teilbar. Noch keine Galerie, kein automatischer Fotos-Zugriff. Texte/Modelle werden nicht ins Bildmodell hineinkopiert.
+- Hintergrundwechsel bricht laufende Arbeit ab, vollständiges Speichermanagement benötigt Gerätetest. Abbruch ist zwischen Schritten/Archivdateien kooperativ, nicht mitten in einer CoreML-Operation.
+- Lokal geprüft: TypeScript, vorhandene acht JS-Tests, Expo-iOS-Prebuild, Ruby-Syntax, actionlint sowie xcodeproj-Integration samt existierender Quelldateireferenzen. Swift-Kompilierung und echte Inferenz lassen sich in dieser Linux-Umgebung nicht bestätigen.
+
+Keinen Installations-/Generierungserfolg auf dem Gerät aus diesen Quellcode-Prüfungen ableiten. Größen-/RAM-Annahmen müssen praktisch geprüft werden. Der neue TestFlight-Lauf ist die nächste Prüfung, kein vorweggenommener Erfolg.
