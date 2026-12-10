@@ -38,6 +38,8 @@ jobs:
       - run: node scripts/validate-github.cjs
       - run: npm ci
       - run: npm run typecheck && npm test
+      - name: Native Codegenerierung vorab prüfen
+        run: node node_modules/react-native/scripts/generate-codegen-artifacts.js -p . -o "$RUNNER_TEMP/maju-codegen" -t ios
   ios:
     needs: verify
     runs-on: macos-15

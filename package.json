@@ -22,7 +22,7 @@
     "expo-build-properties": "~1.0.0",
     "react-native-safe-area-context": "~5.6.0",
     "expo-status-bar": "~3.0.0",
-    "@dr.pogodin/react-native-fs": "2.41.0"
+    "@dr.pogodin/react-native-fs": "2.40.0"
   },
   "devDependencies": {
     "typescript": "~5.9.2",

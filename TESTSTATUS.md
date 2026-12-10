@@ -58,3 +58,10 @@ Zusätzlich wurde der neue GitHub-Actions-Workflow mit **actionlint 1.7.7** ohne
 Auf ausdrücklichen Nutzerwunsch bleibt das Zielrepository öffentlich. Der bisherige match-/Signing-Branch-Ansatz wurde entfernt. Aktueller Workflow: native-check ohne Secrets; testflight mit vorhandenem P12, dessen Passwort und App-Store-Profil aus geschützten GitHub-Secrets. Nur lesende Repository-Berechtigung; kein Upload von IPA-/Signing-Artifacts. Die Signaturmaterialien sind noch nicht eingerichtet. Kein automatischer Signing-Bootstrap im öffentlichen Repository.
 
 Nach dieser Anpassung: Ruby-Syntax und actionlint ohne Befund geprüft. Keine nativen macOS-/Apple-Tests dadurch ersetzt. Historische Notizen über match/setup-signing oben beschreiben ausschließlich den verworfenen privaten Ansatz.
+
+
+## Erster tatsächlicher GitHub-Lauf und Korrektur
+
+Run #1: https://github.com/dejay58/KI-JuMa/actions/runs/48486881217 . verify erfolgreich; auf macos-15 (Xcode 16.4) liefen Ruby-Setup, npm-Installation und Expo Prebuild durch. CocoaPods stoppte bei React-Native-Codegen: `Unrecognized generic type 'ArrayBuffer' in NativeModule spec` in ReactNativeFsSpec. Xcode-Kompilierung wurde noch nicht erreicht.
+
+Ursache: @dr.pogodin/react-native-fs 2.41.0 verwendet ArrayBuffer im nativen Spec, nicht kompatibel mit dem hier gepinnten RN-0.81-Codegen. Gezielter Pin auf **2.40.0**: noch ohne diese Spec-Änderung, aber bereits mit nativem blockweisen Hashing großer Dateien. TypeScript und acht Unit-Tests nach Änderung bestanden; der vollständige iOS-Codegen läuft lokal jetzt erfolgreich für llama.rn, safe-area-context und ReactNativeFsSpec durch. Zusätzlicher Codegen-Check in Linux-verify, damit diese Fehlerklasse vor dem macOS-Job sichtbar wird. Neuer nativer Build muss den weiteren Verlauf erst bestätigen.
