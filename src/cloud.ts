@@ -40,7 +40,7 @@ export async function answerCloud(key:string,model:string,messages:Message[],onT
     request.setRequestHeader('Authorization',`Bearer ${key}`);
     request.setRequestHeader('Content-Type','application/json');
     request.setRequestHeader('Accept','text/event-stream');
-    request.timeout=120000;
+    request.timeout=600000;
     request.onprogress=()=>{if(request.status===200)consume()};
     request.onload=()=>{
       if(request.status!==200){reject(new Error(`Arena: HTTP ${request.status}. Schlüssel, Modell, Limits und Guthaben prüfen.`));return}
@@ -53,6 +53,6 @@ export async function answerCloud(key:string,model:string,messages:Message[],onT
     request.ontimeout=()=>reject(new Error('Arena-Zeitlimit erreicht.'));
     request.onabort=()=>resolve();
     request.onloadend=()=>{if(xhr===request)xhr=undefined};
-    request.send(JSON.stringify({model,messages:messages.map(({role,content})=>({role,content})),stream:true,max_tokens:768}));
+    request.send(JSON.stringify({model,messages:messages.map(({role,content})=>({role,content})),stream:true,max_tokens:5000}));
   });
 }
