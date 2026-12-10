@@ -23,60 +23,13 @@ Dafür weder Node.js auf Windows installieren noch einen Apple- oder Arena-Key e
 - Keine IPA-/Signierungs-Archive als öffentlich abrufbare Workflow-Artifacts veröffentlichen.
 - Private Projektnotizen, Tokens, P8/P12 und Profile niemals hochladen. `.gitignore` schützt nicht vor einem bewussten Browser-/API-Upload.
 
-## 3. TestFlight nach erfolgreichem native-check
+## 3. TestFlight ohne manuelles P12 auf Windows
 
-Signierung ist vorbereitet für ein bereits vorhandenes **Apple-Distribution-Zertifikat einschließlich privatem Schlüssel als P12** sowie ein passendes **App-Store-Provisioning-Profil**. Ein P8-API-Key allein genügt nicht.
+**Aktuelle Schritt-für-Schritt-Anleitung: [APPLE-SETUP.md](APPLE-SETUP.md).**
 
-**Diese Signaturdateien wurden noch nicht erstellt oder erhalten.** Falls du sie nicht hast, noch keinen TestFlight-Lauf starten: zuerst gemeinsam die sichere Erzeugung/Exportierung einrichten. Der aktuelle Workflow erstellt sie nicht automatisch. Ohne eigenen Mac benötigen wir dafür einen gesonderten kontrollierten Einrichtungsschritt; keine Zertifikate wahllos widerrufen oder Schlüssel öffentlich ablegen.
+Der dauerhafte Signierschlüssel ist als GitHub-Secret IOS_SIGNING_KEY_PEM vorbereitet. Mit einem vom Nutzer selbst bei Apple erstellten Team-API-Key kann der neue Workflow das passende Zertifikat und Provisioning-Profil automatisch erstellen/abrufen. Noch fehlen ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8 als GitHub-Secrets. Der erstmalige automatische Zertifikatsaufbau braucht entsprechende Admin-Rechte; Apple-Team-Keys sind nicht auf diese eine App beschränkbar. Kein Apple-Passwort/Key im Chat.
 
-### Apple vorbereiten
-
-1. Auf developer.apple.com/account eine explizite App-ID mit exakt deiner BUNDLE_ID registrieren.
-2. MaJu beantragt Increased Memory Limit und Extended Virtual Addressing. Provisioning muss diese Entitlements erlauben. Bei Fehlern gezielt prüfen; Fähigkeiten garantieren keinen ausreichenden RAM.
-3. In App Store Connect unter Apps → + die iOS-App mit derselben Bundle ID anlegen.
-4. Deine Apple Team ID und numerische App-ID notieren.
-
-### GitHub Variables
-
-Unter Settings → Secrets and variables → Actions → Variables:
-
-| Name | Wert |
-|---|---|
-| `BUNDLE_ID` | Eigene registrierte Bundle ID |
-| `APPLE_TEAM_ID` | Zehnstellige Apple-Teamkennung |
-| `ASC_APP_ID` | Numerische Apple-ID der App, nicht deine E-Mail |
-
-### Geschütztes Environment und Secrets
-
-Settings → Environments → **apple-signing** anlegen. Required reviewers und Beschränkung auf den Standardbranch aktivieren, soweit dein Tarif es unterstützt. Workflow- und Codeänderungen vor Secret-Freigabe prüfen. Nie fremden PR-Code mit Signing-Secrets ausführen.
-
-Dort diese Secrets hinterlegen:
-
-| Exakter Name | Inhalt |
-|---|---|
-| `ASC_KEY_ID` | App-Store-Connect-Key-ID |
-| `ASC_ISSUER_ID` | Issuer ID |
-| `ASC_KEY_P8` | Vollständiger mehrzeiliger P8-Text, inklusive PEM-Kopf/-Fuß, kein Base64 |
-| `IOS_P12_BASE64` | Base64 des Distribution-P12 einschließlich privatem Schlüssel |
-| `IOS_P12_PASSWORD` | Passwort dieses P12; für diesen Workflow nicht leer |
-| `IOS_PROFILE_BASE64` | Base64 des passenden App-Store-Provisioning-Profils |
-
-API-Team-Key in App Store Connect → Benutzer und Zugriff → Integrationen → App Store Connect API erstellen, für Upload geeignete Rolle (typischerweise App Manager). Team-Keys sind nicht auf diese einzelne App begrenzbar: entsprechend schützen. Privatdatei einmalig sicher herunterladen, nicht ins Repository legen.
-
-Die beiden Base64-Werte sind **keine Verschlüsselung**. Nur als Secrets speichern. Bei bereits vorhandenen lokalen Dateien kann Windows PowerShell sie ohne Node.js in die Zwischenablage übernehmen:
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\distribution.p12")) | Set-Clipboard
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\MaJu.mobileprovision")) | Set-Clipboard
-```
-
-Jeden Befehl einzeln ausführen und direkt das passende Secret speichern, bevor der nächste Befehl die Zwischenablage überschreibt. Dateien/Pfade müssen echt vorhanden sein. Keine Werte im Chat teilen.
-
-### Upload starten
-
-Actions → Run workflow → Aufgabe **testflight**. Der Job importiert P12/Profil nur vorübergehend auf dem gehosteten Runner, signiert und archiviert mit Xcode und lädt zu Apple hoch. Keine Repository-Schreibrechte nötig. Temporäre Signierungsdateien/Keychain werden soweit möglich entfernt; der gehostete Runner wird nach dem Job verworfen. Keine automatische öffentliche Veröffentlichung.
-
-Anschließend App Store Connect → TestFlight → Verarbeitung/Compliance wahrheitsgemäß erledigen → interne Gruppe erstellen → dich hinzufügen → Build zuweisen → Einladung in TestFlight auf dem iPhone annehmen. Apple-Verarbeitung wird vom Upload-Job nicht vollständig abgewartet. TestFlight-Builds laufen nach 90 Tagen ab.
+Die frühere Anleitung mit IOS_P12_BASE64 / IOS_P12_PASSWORD / IOS_PROFILE_BASE64 ist ersetzt. Kein Signing-Branch und kein zusätzlicher GitHub-PAT im Runner nötig. Secrets/Environment-Freigabe und Apple-Validierung sind vor Deployment zu beachten. Der neue macos-26-Lauf benötigt Xcode/SDK >=26; alter Kompilierungserfolg unter Xcode 16.4 allein genügt nicht für aktuelle App-Store-Connect-Uploads.
 
 ## 4. Echter Offline-Test
 

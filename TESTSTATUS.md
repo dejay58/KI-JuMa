@@ -65,3 +65,12 @@ Nach dieser Anpassung: Ruby-Syntax und actionlint ohne Befund geprüft. Keine na
 Run #1: https://github.com/dejay58/KI-JuMa/actions/runs/48486881217 . verify erfolgreich; auf macos-15 (Xcode 16.4) liefen Ruby-Setup, npm-Installation und Expo Prebuild durch. CocoaPods stoppte bei React-Native-Codegen: `Unrecognized generic type 'ArrayBuffer' in NativeModule spec` in ReactNativeFsSpec. Xcode-Kompilierung wurde noch nicht erreicht.
 
 Ursache: @dr.pogodin/react-native-fs 2.41.0 verwendet ArrayBuffer im nativen Spec, nicht kompatibel mit dem hier gepinnten RN-0.81-Codegen. Gezielter Pin auf **2.40.0**: noch ohne diese Spec-Änderung, aber bereits mit nativem blockweisen Hashing großer Dateien. TypeScript und acht Unit-Tests nach Änderung bestanden; der vollständige iOS-Codegen läuft lokal jetzt erfolgreich für llama.rn, safe-area-context und ReactNativeFsSpec durch. Zusätzlicher Codegen-Check in Linux-verify, damit diese Fehlerklasse vor dem macOS-Job sichtbar wird. Neuer nativer Build muss den weiteren Verlauf erst bestätigen.
+
+
+## Native Kompilierung erfolgreich; automatische Signierung vorbereitet
+
+Run #2: https://github.com/dejay58/KI-JuMa/actions/runs/48488981249 — verify und ios erfolgreich, einschließlich CocoaPods und Xcode-Kompilierung für generic iOS device ohne Signierung. Das ist der erste native Kompilierungsnachweis, aber kein Inferenznachweis.
+
+Für aktuelle Apple-Uploads wurde macos-26 mit expliziter Xcode-/SDK-26-Prüfung vorbereitet (Apple-Anforderung seit 28. April 2026). Dieser Toolchain-Wechsel muss erneut gebaut werden. Neues Signing-Verfahren: dauerhafter RSA-Schlüssel als IOS_SIGNING_KEY_PEM, vorhandenes passendes Distribution-Zertifikat wiederfinden, nur bei Bedarf neu erstellen, Profil über Apple abrufen/erstellen, temporäres P12 auf Runner. Kein GitHub-Schreibtoken im Workflow, kein Signing-Branch, keine Signierungs-Artifacts. Apple-Team-API-Key noch nicht vorhanden. Environment-Konfiguration per Projekt-Token HTTP403; keine erfolgreichen Schutzregeln behaupten.
+
+Lokale Ruby-Hilfstests prüfen Schlüssel-Roundtrip, CSR-Signatur, passenden/falschen Schlüssel und Ablaufdatum. Ruby-Syntax und actionlint 1.7.12 erfolgreich. Apple-Rollen, Zertifikatsanlage, Profil-/Entitlement-Kompatibilität und Upload sind noch ungetestet. Die vorherige manuelle P12-Anleitung ist historisch; APPLE-SETUP.md beschreibt den aktuellen Weg.

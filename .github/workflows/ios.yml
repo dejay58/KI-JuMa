@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'Zuerst native-check ohne Schlüssel; testflight benötigt Zertifikat/Profil in Secrets'
+        description: 'native-check ohne Schlüssel; testflight richtet Apple-Signierung ein und lädt hoch'
         type: choice
         required: true
         default: native-check
@@ -42,7 +42,7 @@ jobs:
         run: node node_modules/react-native/scripts/generate-codegen-artifacts.js -p . -o "$RUNNER_TEMP/maju-codegen" -t ios
   ios:
     needs: verify
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 100
     environment: ${{ inputs.task == 'testflight' && 'apple-signing' || 'native-check' }}
     permissions:
@@ -69,8 +69,28 @@ jobs:
         with:
           ruby-version: '3.3'
           bundler-cache: true
-      - name: Xcode-Version protokollieren
-        run: xcodebuild -version
+      - name: Xcode-26-SDK für App Store Connect prüfen
+        run: |
+          xcodebuild -version
+          VERSION=$(xcodebuild -version | head -1 | awk '{print $2}')
+          MAJOR=${VERSION%%.*}
+          test "$MAJOR" -ge 26 || { echo 'App Store Connect erfordert Xcode 26 oder neuer.'; exit 1; }
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Signierungs-Secrets vor Build prüfen
+        if: inputs.task == 'testflight'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_SIGNING_KEY_PEM: ${{ secrets.IOS_SIGNING_KEY_PEM }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 IOS_SIGNING_KEY_PEM; do
+            if [ -z "${!name}" ]; then echo "Secret $name im Environment apple-signing fehlt. Siehe START-HIER.md."; exit 1; fi
+          done
+      - name: Signierungs-Hilfsfunktionen prüfen
+        run: ruby tests/signing_test.rb
       - name: Native Bibliotheken installieren
         env:
           RNLLAMA_SKIP_POSTINSTALL: '0'
@@ -88,30 +108,13 @@ jobs:
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/MaJuDerivedData" \
             CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/maju-native-build.log"
-      - name: Signierungs-Secrets prüfen
-        if: inputs.task == 'testflight'
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
-          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 IOS_P12_BASE64 IOS_P12_PASSWORD IOS_PROFILE_BASE64; do
-            if [ -z "${!name}" ]; then echo "Secret $name im Environment apple-signing fehlt. Siehe START-HIER.md."; exit 1; fi
-          done
       - name: Signieren, archivieren und zu TestFlight hochladen
         if: inputs.task == 'testflight'
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
-          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_SIGNING_KEY_PEM: ${{ secrets.IOS_SIGNING_KEY_PEM }}
         run: bundle exec fastlane ios testflight
       - name: Ergebnis zusammenfassen
         if: success()

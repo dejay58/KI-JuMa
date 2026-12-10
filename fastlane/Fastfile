@@ -3,6 +3,8 @@ require 'base64'
 require 'tmpdir'
 require 'open3'
 require 'plist'
+require 'time'
+require_relative 'signing_material'
 
 def required(name)
   value = ENV[name].to_s.strip
@@ -17,7 +19,7 @@ end
 
 default_platform(:ios)
 platform :ios do
-  desc 'Signierung nur aus geschützten Secrets importieren, archivieren und zu TestFlight hochladen'
+  desc 'Zertifikat/Profil mit dauerhaftem Secret-Schlüssel einrichten, signieren und zu TestFlight hochladen'
   lane :testflight do
     bundle = required('BUNDLE_ID')
     team = required('APPLE_TEAM_ID')
@@ -28,21 +30,42 @@ platform :ios do
     begin
       Dir.mktmpdir('maju-signing-') do |dir|
         File.chmod(0700, dir)
+        api = apple_api
+        require 'spaceship'
+        Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(**api)
+        key = MaJuSigning.key(required('IOS_SIGNING_KEY_PEM'))
+        # Reuse a valid certificate with this exact public key; never create a fresh key on every runner.
+        certificates = Spaceship::ConnectAPI::Certificate.all(filter: {certificateType: 'DISTRIBUTION'})
+        chosen = certificates.find do |item|
+          next false unless item.certificate_content
+          candidate = OpenSSL::X509::Certificate.new(Base64.decode64(item.certificate_content))
+          MaJuSigning.matches?(candidate, key)
+        end
+        unless chosen
+          UI.important('Kein gültiges Zertifikat für den dauerhaft gespeicherten MaJu-Schlüssel gefunden. Apple Distribution wird angelegt. Bestehende Zertifikate werden NICHT widerrufen.')
+          chosen = Spaceship::ConnectAPI::Certificate.create(certificate_type: 'DISTRIBUTION', csr_content: MaJuSigning.csr(key))
+        end
+        certificate = OpenSSL::X509::Certificate.new(Base64.decode64(chosen.certificate_content))
+        UI.user_error!('Zertifikat stimmt nicht mit dem gespeicherten Schlüssel überein.') unless MaJuSigning.matches?(certificate, key)
+        UI.user_error!('Zertifikat gehört nicht zum angegebenen Team.') unless certificate.subject.to_a.any? { |entry| entry[0] == 'OU' && entry[1] == team }
         cert = File.join(dir, 'distribution.p12')
-        profile = File.join(dir, 'app.mobileprovision')
-        File.write(cert, Base64.strict_decode64(required('IOS_P12_BASE64').gsub(/\s/, '')), mode: 'wb', perm: 0600)
-        File.write(profile, Base64.strict_decode64(required('IOS_PROFILE_BASE64').gsub(/\s/, '')), mode: 'wb', perm: 0600)
+        File.write(cert, OpenSSL::PKCS12.create(password, 'MaJu Distribution', key, certificate).to_der, mode: 'wb', perm: 0600)
+        create_keychain(name: keychain, password: password, default_keychain: true, unlock: true, timeout: 7200, lock_when_sleeps: false)
+        import_certificate(certificate_path: cert, certificate_password: password, keychain_name: keychain, keychain_password: password)
+        get_provisioning_profile(api_key: api, app_identifier: bundle, team_id: team,
+          cert_id: chosen.id, provisioning_name: 'MaJu AppStore GitHub', ignore_profiles_with_different_name: true,
+          output_path: dir, filename: 'MaJu.mobileprovision', skip_install: true,
+          skip_certificate_verification: true, force: false)
+        profile = Actions.lane_context[SharedValues::SIGH_PROFILE_PATH]
+        UI.user_error!('Kein Provisioning-Profil erzeugt.') unless profile && File.file?(profile)
         xml, status = Open3.capture2('security', 'cms', '-D', '-i', profile)
         UI.user_error!('Provisioning-Profil konnte nicht gelesen werden.') unless status.success?
         data = Plist.parse_xml(xml)
         UI.user_error!('Provisioning-Profil gehört zu einem anderen Apple-Team.') unless data.fetch('TeamIdentifier', []).include?(team)
         prefix = data.fetch('ApplicationIdentifierPrefix', []).first
-        app_identifier = data.fetch('Entitlements', {})['application-identifier']
-        UI.user_error!('Provisioning-Profil passt nicht exakt zur Bundle ID.') unless prefix && app_identifier == "#{prefix}.#{bundle}"
-        UI.user_error!('Bitte ein gültiges App-Store-Distribution-Profil bereitstellen.') if data['ProvisionedDevices'] || data['ProvisionsAllDevices'] || data.fetch('Entitlements', {})['get-task-allow']
-        UI.user_error!('Provisioning-Profil abgelaufen.') if data['ExpirationDate'] && data['ExpirationDate'].to_time <= Time.now
-        create_keychain(name: keychain, password: password, default_keychain: true, unlock: true, timeout: 7200, lock_when_sleeps: false)
-        import_certificate(certificate_path: cert, certificate_password: required('IOS_P12_PASSWORD'), keychain_name: keychain, keychain_password: password)
+        UI.user_error!('Provisioning-Profil passt nicht zur Bundle ID.') unless prefix && data.fetch('Entitlements', {})['application-identifier'] == "#{prefix}.#{bundle}"
+        UI.user_error!('Kein App-Store-Profil.') if data['ProvisionedDevices'] || data['ProvisionsAllDevices'] || data.fetch('Entitlements', {})['get-task-allow']
+        UI.user_error!('Profil abgelaufen.') if data['ExpirationDate'] && data['ExpirationDate'].to_time <= Time.now
         installed_profile = install_provisioning_profile(path: profile)
         project_root = File.expand_path('..', __dir__)
         update_code_signing_settings(use_automatic_signing: false,
