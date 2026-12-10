@@ -50,7 +50,25 @@ platform :ios do
         signing_identity = certificate.subject.to_a.find { |entry| entry[0] == 'CN' }&.at(1)
         UI.user_error!('Zertifikatsname fehlt.') unless signing_identity
         cert = File.join(dir, 'distribution.p12')
-        File.write(cert, OpenSSL::PKCS12.create(password, 'MaJu Distribution', key, certificate).to_der, mode: 'wb', perm: 0600)
+        # macOS security import does not reliably accept OpenSSL 3's PBES2/SHA256 defaults.
+        # Use explicit 3DES/SHA1 P12 transport protection; files exist only in this private tempdir.
+        pem_key = File.join(dir, 'distribution-key.pem')
+        pem_cert = File.join(dir, 'distribution-cert.pem')
+        File.write(pem_key, key.to_pem, mode: 'wb', perm: 0600)
+        File.write(pem_cert, certificate.to_pem, mode: 'wb', perm: 0600)
+        begin
+          _out, _err, export_status = Open3.capture3({'MAJU_EXPORT_PASSWORD' => password},
+            'openssl', 'pkcs12', '-export', '-inkey', pem_key, '-in', pem_cert,
+            '-out', cert, '-name', 'MaJu Distribution', '-passout', 'env:MAJU_EXPORT_PASSWORD',
+            '-keypbe', 'PBE-SHA1-3DES', '-certpbe', 'PBE-SHA1-3DES', '-macalg', 'sha1')
+          UI.user_error!('macOS-kompatibler P12-Export fehlgeschlagen.') unless export_status.success?
+          File.chmod(0600, cert)
+          check_key, check_cert = MaJuSigning.read_bundle(cert, password)
+          UI.user_error!('Exportiertes P12 stimmt nicht mit der Quelle überein.') unless check_cert.to_der == certificate.to_der && MaJuSigning.matches?(check_cert, check_key)
+        ensure
+          File.delete(pem_key) if File.exist?(pem_key)
+          File.delete(pem_cert) if File.exist?(pem_cert)
+        end
         create_keychain(name: keychain, password: password, default_keychain: true, unlock: true,
           add_to_search_list: true, timeout: 7200, lock_when_sleeps: false)
         keychain_path = File.expand_path("~/Library/Keychains/#{keychain}-db")
