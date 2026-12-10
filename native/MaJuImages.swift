@@ -71,7 +71,7 @@ class MaJuImages: RCTEventEmitter {
       } catch { reject("INSTALL", error.localizedDescription, error) }
     }
   }
-  @objc(generate:negative:resolver:rejecter:) func generate(_ prompt: String, negative: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+  @objc(generate:negative:steps:guidance:seed:resolver:rejecter:) func generate(_ prompt: String, negative: String, steps: NSNumber, guidance: NSNumber, seed: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
     guard #available(iOS 17.0, *) else { reject("IOS", "Offline-Bilder benötigen iOS 17 oder neuer.", nil); return }
     guard begin() else { reject("BUSY", "Bildengine beschäftigt.", nil); return }
     queue.async {
@@ -84,8 +84,8 @@ class MaJuImages: RCTEventEmitter {
         defer { pipeline.unloadResources() }
         try self.check()
         var options = StableDiffusionPipeline.Configuration(prompt: prompt)
-        options.negativePrompt = negative; options.stepCount = 20; options.imageCount = 1
-        options.seed = UInt32.random(in: 0...UInt32.max); options.guidanceScale = 7.5
+        options.negativePrompt = negative; options.stepCount = min(60, max(10, steps.intValue)); options.imageCount = 1
+        options.seed = UInt32(seed) ?? UInt32.random(in: 0...UInt32.max); options.guidanceScale = min(12, max(1, guidance.floatValue))
         options.disableSafety = true; options.schedulerType = .dpmSolverMultistepScheduler
         let images = try pipeline.generateImages(configuration: options) { info in
           self.progress("Bild entsteht · Schritt \(info.step + 1)/\(info.stepCount)")

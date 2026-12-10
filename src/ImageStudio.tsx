@@ -3,13 +3,15 @@ import {ActivityIndicator,Alert,AppState,Image,Linking,NativeEventEmitter,Native
 import {SafeAreaView} from 'react-native-safe-area-context';
 import * as FS from '@dr.pogodin/react-native-fs';
 import * as SecureStore from 'expo-secure-store';
-const engine=NativeModules.MaJuImages as {status:()=>Promise<boolean>;install:(p:string)=>Promise<boolean>;generate:(p:string,n:string)=>Promise<string>;cancel:()=>void;remove:()=>Promise<boolean>}|undefined;
+const engine=NativeModules.MaJuImages as {status:()=>Promise<boolean>;install:(p:string)=>Promise<boolean>;generate:(p:string,n:string,steps:number,guidance:number,seed:string)=>Promise<string>;cancel:()=>void;remove:()=>Promise<boolean>}|undefined;
 const MODEL_URL='https://huggingface.co/apple/coreml-stable-diffusion-v1-5-palettized/resolve/04a6a0bdd66fb8da470c14e56d762343ef579d88/coreml-stable-diffusion-v1-5-palettized_split_einsum_v2_compiled.zip';
 const MODEL_BYTES=1565721769;
 const MODEL_PAGE='https://huggingface.co/apple/coreml-stable-diffusion-v1-5-palettized';
+const LOCAL_SETTINGS='maju.images.local.v1';
 const SETTINGS='maju.images.settings.v1',KEY='maju.images.key.v1';
 export default function ImageStudio({onClose}:{onClose:()=>void}){
- const [mode,setMode]=useState<'offline'|'cloud'>('offline'),[prompt,setPrompt]=useState(''),[negative,setNegative]=useState('');
+ const [steps,setSteps]=useState(30),[guidance,setGuidance]=useState(7),[seed,setSeed]=useState('');
+ const [mode,setMode]=useState<'offline'|'cloud'>('offline'),[prompt,setPrompt]=useState(''),[negative,setNegative]=useState('blurry, low quality, distorted, watermark, text');
  const [installed,setInstalled]=useState(false),[busy,setBusy]=useState(''),[image,setImage]=useState(''),[error,setError]=useState('');
  const [endpoint,setEndpoint]=useState(''),[model,setModel]=useState(''),[key,setKey]=useState(''),[loaded,setLoaded]=useState(false);
  const running=useRef(false),download=useRef<number|undefined>(undefined),abort=useRef<AbortController|undefined>(undefined),cancelled=useRef(false),mounted=useRef(true);
@@ -23,6 +25,9 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
    const [settings,k,ok]=await Promise.all([SecureStore.getItemAsync(SETTINGS),SecureStore.getItemAsync(KEY),engine?.status()||Promise.resolve(false)]);
    if(!mounted.current)return;
    if(settings){const parsed=JSON.parse(settings);setEndpoint(parsed.endpoint||'');setModel(parsed.model||'')}
+   const savedLocal=await SecureStore.getItemAsync(LOCAL_SETTINGS);
+   if(!mounted.current)return;
+   if(savedLocal){const local=JSON.parse(savedLocal);if(Number.isInteger(local.steps)&&local.steps>=10&&local.steps<=60)setSteps(local.steps);if(Number.isFinite(local.guidance)&&local.guidance>=1&&local.guidance<=12)setGuidance(local.guidance);if(typeof local.seed==='string'&&(!local.seed||(/^\d+$/.test(local.seed)&&Number(local.seed)<=4294967295)))setSeed(local.seed);if(typeof local.negative==='string')setNegative(local.negative.slice(0,2000))}
    setKey(k||'');setInstalled(ok);setLoaded(true);
   }catch(e){fail(e)}})();
   const app=AppState.addEventListener('change',s=>{if(s!=='active')stop()});
@@ -62,7 +67,9 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
    if(mode==='offline'){
     if(!engine)throw new Error('Native Bildengine fehlt.');
     if(Number.parseInt(String(Platform.Version),10)<17)throw new Error('Offline-Bilder benötigen iOS 17 oder neuer.');
-    setImage(await engine.generate(prompt.trim(),negative.trim()));
+    if(seed&&(!/^\d+$/.test(seed)||Number(seed)>4294967295))throw new Error('Seed muss leer oder eine ganze Zahl von 0 bis 4294967295 sein.');
+    await SecureStore.setItemAsync(LOCAL_SETTINGS,JSON.stringify({steps,guidance,seed,negative}));
+    setImage(await engine.generate(prompt.trim(),negative.trim(),steps,guidance,seed));
    }else{
     await save();if(!endpoint.trim()||!model.trim()||!key.trim())throw new Error('Bilddienst-URL, Modell und API-Schlüssel ausfüllen.');
     const controller=new AbortController();abort.current=controller;
@@ -85,7 +92,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
  return <SafeAreaView style={s.page}><View style={s.header}><Text style={s.title}>Deine Bilder.</Text>{button('Schließen',onClose,!!busy)}</View><ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
  <Text style={s.note}>Experimentelle Offline-Engine · iPhone-14-Stabilität noch nicht bestätigt. Der Chat ist währenddessen entladen. Kein automatischer Cloud-Fallback.</Text>
  <View style={s.row}>{button(mode==='offline'?'● Offline':'Offline',()=>setMode('offline'),!!busy)}{button(mode==='cloud'?'● Cloud':'Cloud',()=>setMode('cloud'),!!busy)}</View>
- {mode==='offline'?<><Text style={s.label}>STABLE DIFFUSION 1.5 · 6-BIT · 512 × 512</Text><Text style={s.note}>20 Schritte · einmaliger Download 1,57 GB · Englisch liefert meist bessere Ergebnisse. App geöffnet lassen. Keine zusätzliche App-Inhaltsfilterung; Modelllizenz gilt.</Text>{!engine&&<Text style={s.error}>Native Engine fehlt. Dies benötigt einen neuen iOS-Build, nicht Expo Go.</Text>}{button(installed?'Bildmodell installiert':'Bildmodell herunterladen',install,!!busy||installed||!loaded||!engine)}{installed&&button('Bildmodell vom Gerät löschen',()=>Alert.alert('Bildmodell löschen?','Erzeugte Bilder bleiben erhalten.',[{text:'Abbrechen',style:'cancel'},{text:'Löschen',style:'destructive',onPress:()=>void execute(async()=>{setBusy('Bildmodell löschen …');await engine?.remove();setInstalled(false)})}]),!!busy)}</>:<>
+ {mode==='offline'?<><Text style={s.label}>STABLE DIFFUSION 1.5 · 6-BIT · 512 × 512</Text><Text style={s.note}>{steps} Schritte · einmaliger Download 1,57 GB · Englisch liefert meist bessere Ergebnisse. App geöffnet lassen. Keine zusätzliche App-Inhaltsfilterung; Modelllizenz gilt.</Text>{!engine&&<Text style={s.error}>Native Engine fehlt. Dies benötigt einen neuen iOS-Build, nicht Expo Go.</Text>}{button(installed?'Bildmodell installiert':'Bildmodell herunterladen',install,!!busy||installed||!loaded||!engine)}{installed&&button('Bildmodell vom Gerät löschen',()=>Alert.alert('Bildmodell löschen?','Erzeugte Bilder bleiben erhalten.',[{text:'Abbrechen',style:'cancel'},{text:'Löschen',style:'destructive',onPress:()=>void execute(async()=>{setBusy('Bildmodell löschen …');await engine?.remove();setInstalled(false)})}]),!!busy)}</>:<>
  <Text style={s.note}>Separater OpenAI-kompatibler Bilddienst. Erwartet POST /images/generations mit PNG-Base64-Antwort. Nicht jeder Anbieter unterstützt dies. Keine Garantie ungefilterter Ausgaben.</Text>
  <Text style={s.label}>HTTPS-BASIS-URL (INKL. /v1, FALLS NÖTIG)</Text><TextInput editable={!busy} style={s.input} value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} placeholder="https://anbieter.example/v1"/>
  <Text style={s.label}>BILDMODELL-ID</Text><TextInput editable={!busy} style={s.input} value={model} onChangeText={setModel} autoCapitalize="none" autoCorrect={false}/>
@@ -93,6 +100,19 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
  {button('Zugang sicher speichern',()=>void execute(async()=>{setBusy('Speichern …');await save()}),!!busy||!loaded)}
  {button('Gespeicherten Bildschlüssel entfernen',()=>void execute(async()=>{setBusy('Entfernen …');await SecureStore.deleteItemAsync(KEY);setKey('')}),!!busy)}
  </>}
+ {mode==='offline'&&<View style={{marginTop:16,padding:15,borderWidth:1,borderColor:'#dce2d4',borderRadius:14}}>
+ <Text style={s.label}>QUALITÄT · STARTPROFIL IPHONE 16 PRO</Text>
+ <Text style={s.note}>30 Schritte / Prompt-Stärke 7 sind der Ausgangspunkt, nicht auf deinem Gerät gemessen. 20 ist schneller, 40 kann mehr Details bringen. Sehr viele Schritte können wenig verbessern. Auflösung: 512 × 512 durch das geladene Modell festgelegt.</Text>
+ <Text style={s.label}>SCHRITTE: {steps}</Text>
+ <View style={s.row}>{button('− 5',()=>setSteps(v=>Math.max(10,v-5)),!!busy||steps<=10)}{button('+ 5',()=>setSteps(v=>Math.min(60,v+5)),!!busy||steps>=60)}</View>
+ <Text style={s.label}>PROMPT-STÄRKE (CFG): {guidance.toFixed(1)}</Text>
+ <Text style={s.note}>Niedriger: freier/weicher. Höher: folgt dem Prompt stärker, kann aber harte Farben und Artefakte erzeugen.</Text>
+ <View style={s.row}>{button('− 0,5',()=>setGuidance(v=>Math.max(1,v-.5)),!!busy||guidance<=1)}{button('+ 0,5',()=>setGuidance(v=>Math.min(12,v+.5)),!!busy||guidance>=12)}</View>
+ <Text style={s.label}>SEED · LEER = ZUFÄLLIG</Text>
+ <TextInput accessibilityLabel="Bild Seed" editable={!busy} style={s.input} value={seed} onChangeText={v=>setSeed(v.replace(/[^0-9]/g,''))} keyboardType="number-pad" maxLength={10} placeholder="Zufälliges Bild bei jedem Auftrag"/>
+ <Text style={s.note}>Mit festem Seed und gleichem Prompt lassen sich Einstellungen besser vergleichen. Änderungen werden beim Erzeugen auf diesem Gerät gespeichert.</Text>
+ {button('iPhone-16-Pro-Startwerte',()=>{setSteps(30);setGuidance(7);setSeed('');setNegative('blurry, low quality, distorted, watermark, text')},!!busy)}
+ </View>}
  <Text style={s.label}>WAS SOLL AUF DEM BILD ZU SEHEN SEIN?</Text><TextInput editable={!busy} multiline style={[s.input,{minHeight:105}]} value={prompt} onChangeText={setPrompt} maxLength={4000} placeholder="A quiet mountain lake at sunrise, watercolor …"/>
  {mode==='offline'&&<><Text style={s.label}>NEGATIV-PROMPT (OPTIONAL)</Text><TextInput editable={!busy} style={s.input} value={negative} onChangeText={setNegative} maxLength={2000} placeholder="blurry, low quality"/></>}
  {button('Bild erzeugen',generate,!!busy||!prompt.trim()||!loaded||(mode==='offline'&&!installed))}
