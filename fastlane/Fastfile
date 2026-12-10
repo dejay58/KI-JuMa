@@ -51,10 +51,32 @@ platform :ios do
         UI.user_error!('Zertifikatsname fehlt.') unless signing_identity
         cert = File.join(dir, 'distribution.p12')
         File.write(cert, OpenSSL::PKCS12.create(password, 'MaJu Distribution', key, certificate).to_der, mode: 'wb', perm: 0600)
-        create_keychain(name: keychain, password: password, default_keychain: true, unlock: true, timeout: 7200, lock_when_sleeps: false)
-        import_certificate(certificate_path: cert, certificate_password: password, keychain_name: keychain, keychain_password: password)
+        create_keychain(name: keychain, password: password, default_keychain: true, unlock: true,
+          add_to_search_list: true, timeout: 7200, lock_when_sleeps: false)
+        keychain_path = File.expand_path("~/Library/Keychains/#{keychain}-db")
+        keychain_path = File.expand_path("~/Library/Keychains/#{keychain}") unless File.exist?(keychain_path)
+        # Repacking the source P12 may omit its intermediate chain. Install Apple's official
+        # WWDR intermediates, then require the exact identity before an expensive archive.
+        require 'net/http'
+        %w[G3 G6].each do |generation|
+          uri = URI("https://www.apple.com/certificateauthority/AppleWWDRCA#{generation}.cer")
+          response = Net::HTTP.get_response(uri)
+          UI.user_error!('Apple WWDR-Zwischenzertifikat nicht abrufbar.') unless response.is_a?(Net::HTTPSuccess)
+          intermediate = OpenSSL::X509::Certificate.new(response.body)
+          UI.user_error!('Unerwartetes Apple-Zwischenzertifikat.') unless intermediate.subject.to_a.any? { |entry| entry[0] == 'O' && entry[1] == 'Apple Inc.' }
+          path = File.join(dir, "AppleWWDRCA#{generation}.cer")
+          File.binwrite(path, intermediate.to_der)
+          _out, _err, status = Open3.capture3('security', 'import', path, '-k', keychain_path)
+          UI.user_error!('Apple WWDR-Import fehlgeschlagen.') unless status.success?
+        end
+        import_certificate(certificate_path: cert, certificate_password: password,
+          keychain_path: keychain_path, keychain_password: password)
+        identities, _err, status = Open3.capture3('security', 'find-identity', '-v', '-p', 'codesigning', keychain_path)
+        fingerprint = OpenSSL::Digest::SHA1.hexdigest(certificate.to_der).upcase
+        UI.user_error!('Importierte Signieridentität ist nicht gültig/verfügbar. Schlüsselbund oder Vertrauenskette prüfen.') unless status.success? && identities.upcase.include?(fingerprint)
+        UI.success('Exakte Distribution-Signieridentität mit privatem Schlüssel im temporären Schlüsselbund bestätigt.')
         get_provisioning_profile(api_key: api, app_identifier: bundle, team_id: team,
-          cert_id: chosen.id, provisioning_name: 'MaJu AppStore GitHub', ignore_profiles_with_different_name: true,
+          cert_id: chosen.id, provisioning_name: 'MaJu AppStore Memory GitHub', ignore_profiles_with_different_name: true,
           output_path: dir, filename: 'MaJu.mobileprovision', skip_install: true,
           skip_certificate_verification: true, force: false)
         profile = Actions.lane_context[SharedValues::SIGH_PROFILE_PATH]
@@ -67,6 +89,11 @@ platform :ios do
         UI.user_error!('Provisioning-Profil passt nicht zur Bundle ID.') unless prefix && data.fetch('Entitlements', {})['application-identifier'] == "#{prefix}.#{bundle}"
         UI.user_error!('Kein App-Store-Profil.') if data['ProvisionedDevices'] || data['ProvisionsAllDevices'] || data.fetch('Entitlements', {})['get-task-allow']
         UI.user_error!('Profil abgelaufen.') if data['ExpirationDate'] && data['ExpirationDate'].to_time <= Time.now
+        %w[com.apple.developer.kernel.extended-virtual-addressing com.apple.developer.kernel.increased-memory-limit].each do |entitlement|
+          UI.user_error!("MaJu-Profil enthält #{entitlement} nicht. Zuerst die Capability im Apple Developer Portal für com.dejay58.maju aktivieren.") unless data.fetch('Entitlements', {})[entitlement] == true
+        end
+        profile_certificates = data.fetch('DeveloperCertificates', [])
+        UI.user_error!('MaJu-Profil enthält nicht das importierte Zertifikat.') unless profile_certificates.any? { |item| OpenSSL::X509::Certificate.new(item.respond_to?(:string) ? item.string : item).to_der == certificate.to_der }
         installed_profile = install_provisioning_profile(path: profile)
         project_root = File.expand_path('..', __dir__)
         update_code_signing_settings(use_automatic_signing: false,
