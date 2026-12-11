@@ -6,9 +6,9 @@ export async function prepareStorage() {
   await RNFS.mkdir(ROOT, {NSURLIsExcludedFromBackupKey:true, NSFileProtectionKey:'NSFileProtectionCompleteUntilFirstUserAuthentication'});
   await RNFS.mkdir(MODEL_DIR, {NSURLIsExcludedFromBackupKey:true, NSFileProtectionKey:'NSFileProtectionCompleteUntilFirstUserAuthentication'});
   for (const f of await RNFS.readDir(MODEL_DIR)) {
-    // Explicit migration approved by the user: delete ONLY the two retired text weights.
+    // Explicit migration approved by the user: delete ONLY the explicitly retired text weights.
     // Never remove chat files, the separate Core ML image model or unknown files.
-    const retired = ['LFM3-1.7B-Heretic-Abliterated-Q4_K_M.gguf', 'Huihui-Qwen3.5-4B-abliterated.i1-IQ3_M.gguf'];
+    const retired = ['Qwen3.5-4B-Q5_K_M.gguf', 'LFM3-1.7B-Heretic-Abliterated-Q4_K_M.gguf', 'Huihui-Qwen3.5-4B-abliterated.i1-IQ3_M.gguf'];
     if(f.isFile() && (f.name.endsWith('.part') || retired.includes(f.name))) await RNFS.unlink(f.path);
   }
 }

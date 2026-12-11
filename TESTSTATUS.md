@@ -98,3 +98,8 @@ Offline-CoreML-Bridge mit Apple StableDiffusion, gepinnter Referenzmodell-ZIP/SH
 ## Chatmodell ersetzt — iPhone16Pro
 
 Auf expliziten Nutzerauftrag werden beide bisherigen Textmodelle aus der Auswahl entfernt. Einziges neues Modell: unverändertes Qwen3.5 4B als Unsloth Q5_K_M, 3143656608Bytes, Revision e87f176479d0855a907a41277aca2f8ee7a09523, SHA2568814232b85594dcd46c50e5b8b29324a7efe9e746edbe8a3d1df3d3fce7aad39 (HF-LFS-Metadaten geprüft). Kein pauschaler Nachweis „bestes Modell“. Neue Datei muss heruntergeladen und geprüft werden. Beim Start löscht eine explizite Dateinamen-Allowlist nur die beiden alten Textgewichte im Textmodellverzeichnis; Chats und separates Bildmodell bleiben erhalten. 8192Kontext und maximal5000Ausgabetokens bleiben. RAM/Qualität/Geschwindigkeit des neuen Q5-Modells auf dem Gerät ungetestet. Keine zusätzliche Visionfunktion durch den GGUF-Wechsel.
+
+
+## Chatmodell: höherpräzise abliterierte Variante
+
+Auf Nutzerauftrag ersetzt Huihui Qwen3.5 4B Abliterated i1-Q5_K_M das unveränderte Qwen4B-Q5. Kein absolut bestes/garantiert unzensiertes Modell behauptet. Dateiname Huihui-Qwen3.5-4B-abliterated.i1-Q5_K_M.gguf, 3108759104Bytes, Repository mradermacher/Huihui-Qwen3.5-4B-abliterated-i1-GGUF, Revision d9b9a9650c8c52635ab327bb8ceea77bc705e6d7, SHA256c91451cb04f87b7e7b0efc2dc649ddbe90a03bd39cf067924137636c5312d489. Metadaten live über HF API geprüft. Abliteration ist eine Modelländerung und kann Qualität beeinflussen, Ablehnungen bleiben möglich. Neuer iPhone16Pro-Gerätetest ausstehend. Originales Qwen-Q5 wird wie bereits freigegebene alte Modelle anhand exakten Dateinamens aus dem Textmodellordner entfernt; Chatdateien und Bildmodell bleiben unverändert. Kontext8192/max5000Ausgabe unverändert.
