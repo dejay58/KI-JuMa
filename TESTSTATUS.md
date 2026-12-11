@@ -93,3 +93,8 @@ Deployment #5 (48577834903) hatte verify erfolgreich abgeschlossen; ios wartete 
 ## Bildgenerierung: erste native Implementierung (Gerätetest offen)
 
 Offline-CoreML-Bridge mit Apple StableDiffusion, gepinnter Referenzmodell-ZIP/SHA256, gesicherter Installation, Fortschritt/Abbruch und LLM-Entladen integriert. Konfigurierbarer expliziter Cloud-Bilddienst (PNG-Base64) hinzugefügt. Details, Grenzen und ausstehende Abnahme: OFFLINE-BILDER.md. TypeScript, acht JS-Tests, Expo-Prebuild und lokale Ruby-Xcodeprojektintegration bestanden. Keine Swift-Kompilierung oder Offline-Bildgenerierung auf dem iPhone bestätigt.
+
+
+## Chatmodell ersetzt — iPhone16Pro
+
+Auf expliziten Nutzerauftrag werden beide bisherigen Textmodelle aus der Auswahl entfernt. Einziges neues Modell: unverändertes Qwen3.5 4B als Unsloth Q5_K_M, 3143656608Bytes, Revision e87f176479d0855a907a41277aca2f8ee7a09523, SHA2568814232b85594dcd46c50e5b8b29324a7efe9e746edbe8a3d1df3d3fce7aad39 (HF-LFS-Metadaten geprüft). Kein pauschaler Nachweis „bestes Modell“. Neue Datei muss heruntergeladen und geprüft werden. Beim Start löscht eine explizite Dateinamen-Allowlist nur die beiden alten Textgewichte im Textmodellverzeichnis; Chats und separates Bildmodell bleiben erhalten. 8192Kontext und maximal5000Ausgabetokens bleiben. RAM/Qualität/Geschwindigkeit des neuen Q5-Modells auf dem Gerät ungetestet. Keine zusätzliche Visionfunktion durch den GGUF-Wechsel.
