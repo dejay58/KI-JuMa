@@ -55,3 +55,18 @@ Eine kompilierende App oder ein erzeugtes Testbild in einer anderen App reicht n
 - Lokal geprüft: TypeScript, vorhandene acht JS-Tests, Expo-iOS-Prebuild, Ruby-Syntax, actionlint sowie xcodeproj-Integration samt existierender Quelldateireferenzen. Swift-Kompilierung und echte Inferenz lassen sich in dieser Linux-Umgebung nicht bestätigen.
 
 Keinen Installations-/Generierungserfolg auf dem Gerät aus diesen Quellcode-Prüfungen ableiten. Größen-/RAM-Annahmen müssen praktisch geprüft werden. Der neue TestFlight-Lauf ist die nächste Prüfung, kein vorweggenommener Erfolg.
+
+
+## Aktueller Modellwechsel: Realistic Vision5.1
+
+Das allgemeine Apple-SD1.5-Modell wird durch einen auf Fotorealismus spezialisierten SD1.5-Finetune ersetzt. Keine Behauptung eines universell besten Modells oder garantierter korrekter Anatomie.
+
+Quelle: https://huggingface.co/darkmaniac7/TokForge-RealisticVision-5.1-CoreML-6bit
+
+- Ursprung: SG161222/Realistic_Vision_V5.1_noVAE; CoreML-Konvertierung vom genannten Uploader, nicht Apple. Angaben zu Qualität/Kompatibilität sind noch nicht durch MaJu-Gerätetests bestätigt.
+- Revision ed55e30907cca99fa89521d24a00612688fe3af2, ZIP RealisticVision-5.1_palettized_split_einsum_v2_compiled.zip
+- Größe916522756Bytes, SHA256f39611acf39178af4f13e5c29205f80a48dc92d8a78c63fcbc0bad203d6fc87e aus HF-LFS-Metadaten.
+- 6bit, SPLIT_EINSUM_V2, CPU+NeuralEngine, fest512x512; bisherige Pipeline bleibt. Lizenz CreativeML OpenRAIL-M, Modellkarte und Lizenzzustimmung vor Download verlinkt.
+- Neuer nativer Modellordner und neue lokale Einstellungskennung verhindern, dass das alte Modell irrtümlich als installiert gilt. Vorhandene Ergebnisse bleiben erhalten. Alter generischer Modellordner wird erst nach erfolgreicher Installation entfernt, um den belegten Speicher wieder freizugeben.
+- Startprofil30Schritte/CFG7, Negativprompt gegen Unschärfe/Verformungen; Einstellungen weiterhin editierbar. Kein Nachweis, dass30Schritte optimal sind.
+- 917MB müssen auf dem Gerät einmal neu heruntergeladen werden. Kein Modelldownload über die Buildpipeline, keine Gewichte im öffentlichen Repository.

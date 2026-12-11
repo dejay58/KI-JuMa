@@ -13,14 +13,14 @@ class MaJuImages: RCTEventEmitter {
   private var cancelled = false
   private var working = false
   private var listening = false
-  private let expectedHash = "49a6ac1f62e12a2b3e426730d686fa466e30cba11c03b85305775714fb9814ec"
+  private let expectedHash = "f39611acf39178af4f13e5c29205f80a48dc92d8a78c63fcbc0bad203d6fc87e"
   override static func requiresMainQueueSetup() -> Bool { false }
   override func supportedEvents() -> [String]! { ["MaJuImageProgress"] }
   override func startObserving() { listening = true }
   override func stopObserving() { listening = false }
   private func progress(_ text: String) { DispatchQueue.main.async { if self.listening { self.sendEvent(withName: "MaJuImageProgress", body: text) } } }
   private var root: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MaJuImages", isDirectory: true) }
-  private var model: URL { root.appendingPathComponent("model", isDirectory: true) }
+  private var model: URL { root.appendingPathComponent("model-realisticvision-5-1", isDirectory: true) }
   private func begin() -> Bool { mutex.lock(); defer { mutex.unlock() }; if working { return false }; working = true; cancelled = false; return true }
   private func end() { mutex.lock(); working = false; mutex.unlock() }
   private func stopped() -> Bool { mutex.lock(); defer { mutex.unlock() }; return cancelled }
@@ -66,6 +66,9 @@ class MaJuImages: RCTEventEmitter {
         try self.check()
         if fm.fileExists(atPath: self.model.path) { try fm.removeItem(at: self.model) }
         try fm.moveItem(at: folder, to: self.model)
+        // Retire only the previous generic image-model directory after the replacement succeeds.
+        let retired = self.root.appendingPathComponent("model", isDirectory: true)
+        if fm.fileExists(atPath: retired.path) { try? fm.removeItem(at: retired) }
         try fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: self.root.path)
         resolve(true)
       } catch { reject("INSTALL", error.localizedDescription, error) }

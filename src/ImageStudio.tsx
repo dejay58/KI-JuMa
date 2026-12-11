@@ -4,14 +4,14 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import * as FS from '@dr.pogodin/react-native-fs';
 import * as SecureStore from 'expo-secure-store';
 const engine=NativeModules.MaJuImages as {status:()=>Promise<boolean>;install:(p:string)=>Promise<boolean>;generate:(p:string,n:string,steps:number,guidance:number,seed:string)=>Promise<string>;cancel:()=>void;remove:()=>Promise<boolean>}|undefined;
-const MODEL_URL='https://huggingface.co/apple/coreml-stable-diffusion-v1-5-palettized/resolve/04a6a0bdd66fb8da470c14e56d762343ef579d88/coreml-stable-diffusion-v1-5-palettized_split_einsum_v2_compiled.zip';
-const MODEL_BYTES=1565721769;
-const MODEL_PAGE='https://huggingface.co/apple/coreml-stable-diffusion-v1-5-palettized';
-const LOCAL_SETTINGS='maju.images.local.v1';
+const MODEL_URL='https://huggingface.co/darkmaniac7/TokForge-RealisticVision-5.1-CoreML-6bit/resolve/ed55e30907cca99fa89521d24a00612688fe3af2/RealisticVision-5.1_palettized_split_einsum_v2_compiled.zip';
+const MODEL_BYTES=916522756;
+const MODEL_PAGE='https://huggingface.co/darkmaniac7/TokForge-RealisticVision-5.1-CoreML-6bit';
+const LOCAL_SETTINGS='maju.images.realisticvision.v1';
 const SETTINGS='maju.images.settings.v1',KEY='maju.images.key.v1';
 export default function ImageStudio({onClose}:{onClose:()=>void}){
  const [steps,setSteps]=useState(30),[guidance,setGuidance]=useState(7),[seed,setSeed]=useState('');
- const [mode,setMode]=useState<'offline'|'cloud'>('offline'),[prompt,setPrompt]=useState(''),[negative,setNegative]=useState('blurry, low quality, distorted, watermark, text');
+ const [mode,setMode]=useState<'offline'|'cloud'>('offline'),[prompt,setPrompt]=useState(''),[negative,setNegative]=useState('blurry, low quality, distorted face, deformed, extra limbs, watermark, text');
  const [installed,setInstalled]=useState(false),[busy,setBusy]=useState(''),[image,setImage]=useState(''),[error,setError]=useState('');
  const [endpoint,setEndpoint]=useState(''),[model,setModel]=useState(''),[key,setKey]=useState(''),[loaded,setLoaded]=useState(false);
  const running=useRef(false),download=useRef<number|undefined>(undefined),abort=useRef<AbortController|undefined>(undefined),cancelled=useRef(false),mounted=useRef(true);
@@ -37,7 +37,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
   if(running.current)return;running.current=true;cancelled.current=false;setError('');
   try{await task()}catch(e){fail(e)}finally{running.current=false;download.current=undefined;abort.current=undefined;if(mounted.current)setBusy('')}
  };
- const install=()=>Alert.alert('Offline-Bildmodell herunterladen?', 'Download: 1,57 GB. Bitte mindestens 6 GB freien Speicher und WLAN verwenden. Modell: Stable Diffusion 1.5, 6-Bit Core ML. Die Modelllizenz (CreativeML Open RAIL-M) und Nutzungsbeschränkungen gelten. Erst nach Download und SHA-256-Prüfung wird installiert.',[
+ const install=()=>Alert.alert('Offline-Bildmodell herunterladen?', 'Download: ca. 917 MB. Bitte mindestens 6 GB freien Speicher und WLAN verwenden. Modell: Realistic Vision 5.1, 6-Bit Core ML (Basis SD 1.5). Die Modelllizenz (CreativeML Open RAIL-M) und Nutzungsbeschränkungen gelten. Erst nach Download und SHA-256-Prüfung wird installiert.',[
   {text:'Abbrechen',style:'cancel'},
   {text:'Lizenz ansehen',onPress:()=>void Linking.openURL(MODEL_PAGE)},
   {text:'Akzeptieren & laden',onPress:()=>void execute(async()=>{
@@ -91,9 +91,9 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
  };
  const button=(title:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={action} style={[s.button,disabled&&{opacity:.4}]}><Text style={s.buttonText}>{title}</Text></Pressable>;
  return <SafeAreaView style={s.page}><View style={s.header}><Text style={s.title}>Deine Bilder.</Text>{button('Schließen',onClose,!!busy)}</View><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView style={{flex:1}} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'}>
- <Text style={s.note}>Experimentelle Offline-Engine · iPhone-14-Stabilität noch nicht bestätigt. Der Chat ist währenddessen entladen. Kein automatischer Cloud-Fallback.</Text>
+ <Text style={s.note}>Realistic Vision 5.1 · neuer Fotorealismus-Kandidat fürs iPhone 16 Pro; Bildqualität und Stabilität noch nicht auf deinem Gerät bestätigt. Der Chat ist währenddessen entladen. Kein automatischer Cloud-Fallback.</Text>
  <View style={s.row}>{button(mode==='offline'?'● Offline':'Offline',()=>setMode('offline'),!!busy)}{button(mode==='cloud'?'● Cloud':'Cloud',()=>setMode('cloud'),!!busy)}</View>
- {mode==='offline'?<><Text style={s.label}>STABLE DIFFUSION 1.5 · 6-BIT · 512 × 512</Text><Text style={s.note}>{steps} Schritte · einmaliger Download 1,57 GB · Englisch liefert meist bessere Ergebnisse. App geöffnet lassen. Keine zusätzliche App-Inhaltsfilterung; Modelllizenz gilt.</Text>{!engine&&<Text style={s.error}>Native Engine fehlt. Dies benötigt einen neuen iOS-Build, nicht Expo Go.</Text>}{button(installed?'Bildmodell installiert':'Bildmodell herunterladen',install,!!busy||installed||!loaded||!engine)}{installed&&button('Bildmodell vom Gerät löschen',()=>Alert.alert('Bildmodell löschen?','Erzeugte Bilder bleiben erhalten.',[{text:'Abbrechen',style:'cancel'},{text:'Löschen',style:'destructive',onPress:()=>void execute(async()=>{setBusy('Bildmodell löschen …');await engine?.remove();setInstalled(false)})}]),!!busy)}</>:<>
+ {mode==='offline'?<><Text style={s.label}>REALISTIC VISION 5.1 · FOTOREALISMUS · 512 × 512</Text><Text style={s.note}>{steps} Schritte · einmaliger Download ca. 917 MB · Porträts zunächst als einzelne Person mit klar beschriebenem Licht und Hintergrund testen. App geöffnet lassen. Keine zusätzliche App-Inhaltsfilterung; Modelllizenz gilt.</Text>{!engine&&<Text style={s.error}>Native Engine fehlt. Dies benötigt einen neuen iOS-Build, nicht Expo Go.</Text>}{button(installed?'Bildmodell installiert':'Bildmodell herunterladen',install,!!busy||installed||!loaded||!engine)}{installed&&button('Bildmodell vom Gerät löschen',()=>Alert.alert('Bildmodell löschen?','Erzeugte Bilder bleiben erhalten.',[{text:'Abbrechen',style:'cancel'},{text:'Löschen',style:'destructive',onPress:()=>void execute(async()=>{setBusy('Bildmodell löschen …');await engine?.remove();setInstalled(false)})}]),!!busy)}</>:<>
  <Text style={s.note}>Separater OpenAI-kompatibler Bilddienst. Erwartet POST /images/generations mit PNG-Base64-Antwort. Nicht jeder Anbieter unterstützt dies. Keine Garantie ungefilterter Ausgaben.</Text>
  <Text style={s.label}>HTTPS-BASIS-URL (INKL. /v1, FALLS NÖTIG)</Text><TextInput editable={!busy} style={s.input} value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} placeholder="https://anbieter.example/v1"/>
  <Text style={s.label}>BILDMODELL-ID</Text><TextInput editable={!busy} style={s.input} value={model} onChangeText={setModel} autoCapitalize="none" autoCorrect={false}/>
@@ -112,7 +112,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
  <Text style={s.label}>SEED · LEER = ZUFÄLLIG</Text>
  <TextInput accessibilityLabel="Bild Seed" editable={!busy} style={s.input} value={seed} onChangeText={v=>setSeed(v.replace(/[^0-9]/g,''))} keyboardType="number-pad" maxLength={10} placeholder="Zufälliges Bild bei jedem Auftrag"/>
  <Text style={s.note}>Mit festem Seed und gleichem Prompt lassen sich Einstellungen besser vergleichen. Änderungen werden beim Erzeugen auf diesem Gerät gespeichert.</Text>
- {button('iPhone-16-Pro-Startwerte',()=>{setSteps(30);setGuidance(7);setSeed('');setNegative('blurry, low quality, distorted, watermark, text')},!!busy)}
+ {button('iPhone-16-Pro-Startwerte',()=>{setSteps(30);setGuidance(7);setSeed('');setNegative('blurry, low quality, distorted face, deformed, extra limbs, watermark, text')},!!busy)}
  </View>}
  <Text style={s.label}>WAS SOLL AUF DEM BILD ZU SEHEN SEIN?</Text><TextInput editable={!busy} multiline style={[s.input,{minHeight:105}]} value={prompt} onChangeText={setPrompt} maxLength={4000} placeholder="A quiet mountain lake at sunrise, watercolor …"/>
  {mode==='offline'&&<><Text style={s.label}>NEGATIV-PROMPT (OPTIONAL)</Text><TextInput editable={!busy} style={s.input} value={negative} onChangeText={setNegative} maxLength={2000} placeholder="blurry, low quality"/></>}
