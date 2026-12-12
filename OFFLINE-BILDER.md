@@ -70,3 +70,16 @@ Quelle: https://huggingface.co/darkmaniac7/TokForge-RealisticVision-5.1-CoreML-6
 - Neuer nativer Modellordner und neue lokale Einstellungskennung verhindern, dass das alte Modell irrtümlich als installiert gilt. Vorhandene Ergebnisse bleiben erhalten. Alter generischer Modellordner wird erst nach erfolgreicher Installation entfernt, um den belegten Speicher wieder freizugeben.
 - Startprofil30Schritte/CFG7, Negativprompt gegen Unschärfe/Verformungen; Einstellungen weiterhin editierbar. Kein Nachweis, dass30Schritte optimal sind.
 - 917MB müssen auf dem Gerät einmal neu heruntergeladen werden. Kein Modelldownload über die Buildpipeline, keine Gewichte im öffentlichen Repository.
+
+
+## Zusätzlicher Qualitätsmodus: RealVisXL5.0
+
+RealisticVision5.1 bleibt unverändert als schneller Offline-Modus verfügbar; kein automatisches Löschen dieses Alternativmodells durch XL-Installation/Entfernung.
+
+XL-Quelle https://huggingface.co/BulentOngun/coreml-realvisxl-v5 , feste Revision2d4973a06f992150c4c52cd7c21c5ad8839b4ad1. Modellkarte: RealVisXL5.0-Finetune,768x768,6bit,SPLIT_EINSUM,fp16-fixVAE,CreativeML OpenRAIL++-M. Keine Qualitäts-/Filterfreiheits-/Stabilitätsgarantie aus der Karte ableiten.
+
+27 kompilierte Modell-/Tokenizerdateien, insgesamt2780540867Bytes, kein ZIP. Jede Datei ist in src/xlManifest.ts mit Größe/SHA256 festgelegt. LFS-SHA256 aus HF-Metadaten, kleine nicht-LFS-Dateien unabhängig geladen und SHA256 berechnet. Native Prüfliste identisch eingebettet, per Tests verglichen. Downloads einzeln sequenziell, vollständig geprüfte Dateien bei neuem Versuch wiederverwendet, native Vollprüfung vor atomarem Ordnerwechsel. Mindestens5GB freier Speicher verlangt, App muss im Vordergrund bleiben.
+
+Eigene StableDiffusionXLPipeline mit zwei Textencodern und Chunk-UNet, reduceMemory=true,CPU+ANE. XL-konforme VAE-Skalierung0.13025,768px Größenkonditionierung. Zusätzlicher SafetyChecker nicht vorhanden/aktiviert; keine automatische Cloudübertragung. Start30Steps/CFG5.5, eigene gespeicherte XL-Einstellungen. Beide Bildmodelle können auf dem Speicher verbleiben, nur eine Engine je Auftrag, Freigabe nach Ende. Chatmodell vor Öffnen des Studios entladen. Status zeigt Schritte und verstrichene Sekunden.
+
+Dieser Ausbau enthält **keine Inpainting-/Bereichskorrektur**. Dafür wäre eine zusätzliche Maskenoberfläche und geeignete Inpainting-Pipeline nötig. Lokale TypeScript-/Manifest-/bisherige JS-Prüfungen sind kein Nachweis von Swiftkompilierung oder funktionierender iPhone16Pro-Inferenz; native CI und Geräteabnahme stehen beim Einbau aus. Das größere Modell kann iOS-Speicherabbrüche/Wärme/lange Erstkompilierung verursachen. Keine Behauptung eines garantierten verbleibenden RAM-Budgets.
