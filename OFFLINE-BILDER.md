@@ -83,3 +83,10 @@ XL-Quelle https://huggingface.co/BulentOngun/coreml-realvisxl-v5 , feste Revisio
 Eigene StableDiffusionXLPipeline mit zwei Textencodern und Chunk-UNet, reduceMemory=true,CPU+ANE. XL-konforme VAE-Skalierung0.13025,768px Größenkonditionierung. Zusätzlicher SafetyChecker nicht vorhanden/aktiviert; keine automatische Cloudübertragung. Start30Steps/CFG5.5, eigene gespeicherte XL-Einstellungen. Beide Bildmodelle können auf dem Speicher verbleiben, nur eine Engine je Auftrag, Freigabe nach Ende. Chatmodell vor Öffnen des Studios entladen. Status zeigt Schritte und verstrichene Sekunden.
 
 Dieser Ausbau enthält **keine Inpainting-/Bereichskorrektur**. Dafür wäre eine zusätzliche Maskenoberfläche und geeignete Inpainting-Pipeline nötig. Lokale TypeScript-/Manifest-/bisherige JS-Prüfungen sind kein Nachweis von Swiftkompilierung oder funktionierender iPhone16Pro-Inferenz; native CI und Geräteabnahme stehen beim Einbau aus. Das größere Modell kann iOS-Speicherabbrüche/Wärme/lange Erstkompilierung verursachen. Keine Behauptung eines garantierten verbleibenden RAM-Budgets.
+
+
+## Aktueller Stand: XL auf Nutzerwunsch entfernt
+
+Der Nutzer hat RealVisXL auf dem Gerät ausprobiert und berichtet schlechtere Ergebnisse. Daher ist der zuvor beschriebene optionale XL-Modus wieder entfernt: UI, native XL-Pipeline/Bridge, Manifest und zugehörige Manifesttests. Die früheren XL-Abschnitte sind Implementierungshistorie, keine aktuelle Funktionsbeschreibung. RealisticVision5.1 bleibt als Offline-Bildmodell mit bestehenden Parametern verfügbar; Cloudmodus unverändert.
+
+Beim ersten Start des Updates werden ausschließlich der bekannte Modellordner model-realvisxl-5, dessen festgelegter Cache-Downloadordner und der lokale XL-Parameterkey entfernt. Keine Löschung von Ergebnisbildern, Chats, Textmodell oder RealisticVision5.1. Die dauerhafte automatische Apple-Verarbeitungs-/Freigabeprüfung bleibt im Workflow erhalten.

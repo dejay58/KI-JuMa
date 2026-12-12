@@ -1,8 +1,16 @@
 import * as RNFS from '@dr.pogodin/react-native-fs';
+import * as SecureStore from 'expo-secure-store';
 import type {Chat} from './types';
 export const ROOT = `${RNFS.LibraryDirectoryPath}/MaJu`;
 export const MODEL_DIR = `${ROOT}/models`;
 export async function prepareStorage() {
+  // User explicitly retired XL. Exact paths only: keep the fast model, images and chats.
+  const retiredXL = [
+    `${RNFS.LibraryDirectoryPath}/Application Support/MaJuImages/model-realvisxl-5`,
+    `${RNFS.CachesDirectoryPath}/maju-xl-2d4973a06f992150c4c52cd7c21c5ad8839b4ad1`,
+  ];
+  for (const path of retiredXL) if (await RNFS.exists(path)) await RNFS.unlink(path);
+  await SecureStore.deleteItemAsync('maju.images.xl.v1');
   await RNFS.mkdir(ROOT, {NSURLIsExcludedFromBackupKey:true, NSFileProtectionKey:'NSFileProtectionCompleteUntilFirstUserAuthentication'});
   await RNFS.mkdir(MODEL_DIR, {NSURLIsExcludedFromBackupKey:true, NSFileProtectionKey:'NSFileProtectionCompleteUntilFirstUserAuthentication'});
   for (const f of await RNFS.readDir(MODEL_DIR)) {

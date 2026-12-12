@@ -103,3 +103,8 @@ Auf expliziten Nutzerauftrag werden beide bisherigen Textmodelle aus der Auswahl
 ## Chatmodell: höherpräzise abliterierte Variante
 
 Auf Nutzerauftrag ersetzt Huihui Qwen3.5 4B Abliterated i1-Q5_K_M das unveränderte Qwen4B-Q5. Kein absolut bestes/garantiert unzensiertes Modell behauptet. Dateiname Huihui-Qwen3.5-4B-abliterated.i1-Q5_K_M.gguf, 3108759104Bytes, Repository mradermacher/Huihui-Qwen3.5-4B-abliterated-i1-GGUF, Revision d9b9a9650c8c52635ab327bb8ceea77bc705e6d7, SHA256c91451cb04f87b7e7b0efc2dc649ddbe90a03bd39cf067924137636c5312d489. Metadaten live über HF API geprüft. Abliteration ist eine Modelländerung und kann Qualität beeinflussen, Ablehnungen bleiben möglich. Neuer iPhone16Pro-Gerätetest ausstehend. Originales Qwen-Q5 wird wie bereits freigegebene alte Modelle anhand exakten Dateinamens aus dem Textmodellordner entfernt; Chatdateien und Bildmodell bleiben unverändert. Kontext8192/max5000Ausgabe unverändert.
+
+
+## XL-Rücknahme nach Gerätetest
+
+Nutzer berichtet RealVisXL lief, Bilder aber noch schlechter. Auf expliziten Wunsch vollständig aus der aktuellen App entfernt, schnelles RealisticVision5.1 beibehalten. Drei Bildimplementierungsdateien gezielt aus letztem Pre-XL-Commit wiederhergestellt, keine Rücknahme anderer Funktionen. Exakte XL-Installations-/Cachepfade und Einstellungskey werden beim Start bereinigt. Bildresultate/Chats/Chatmodell/RealisticVision bleiben erhalten. Native CI und aktualisierter Upload danach separat bestätigen.
