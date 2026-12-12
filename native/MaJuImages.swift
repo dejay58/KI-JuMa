@@ -96,12 +96,26 @@ class MaJuImages: RCTEventEmitter {
         }
         try self.check()
         guard let first = images.first, let image = first, let png = UIImage(cgImage: image).pngData() else { throw NSError(domain: "MaJu", code: 7, userInfo: [NSLocalizedDescriptionKey: "Kein Bild erzeugt."]) }
-        let output = self.root.appendingPathComponent("images", isDirectory: true)
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let url = output.appendingPathComponent(UUID().uuidString + ".png")
-        try png.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        resolve(url.absoluteString)
+        // Never persist generated images. Return only a memory-backed PNG preview.
+        resolve("data:image/png;base64," + png.base64EncodedString())
       } catch { reject("GENERATE", error.localizedDescription, error) }
+    }
+  }
+  @objc(shareImage:resolver:rejecter:) func shareImage(_ dataURI: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+    let prefix = "data:image/png;base64,"
+    guard dataURI.hasPrefix(prefix), let data = Data(base64Encoded: String(dataURI.dropFirst(prefix.count))), let image = UIImage(data: data) else { reject("SHARE", "Kein gültiges Bild im Arbeitsspeicher.", nil); return }
+    // Explicit user action only. Share UIImage directly, without creating an app-side file.
+    DispatchQueue.main.async {
+      guard let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
+            var presenter = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else { reject("SHARE", "Teilen ist gerade nicht verfügbar.", nil); return }
+      while let presented = presenter.presentedViewController { presenter = presented }
+      let activity = UIActivityViewController(activityItems: [image], applicationActivities: nil)
+      activity.popoverPresentationController?.sourceView = presenter.view
+      activity.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+      activity.completionWithItemsHandler = { _, completed, _, error in
+        if let error = error { reject("SHARE", error.localizedDescription, error) } else { resolve(completed) }
+      }
+      presenter.present(activity, animated: true)
     }
   }
   @objc(remove:rejecter:) func remove(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {

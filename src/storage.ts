@@ -4,7 +4,12 @@ import type {Chat} from './types';
 export const ROOT = `${RNFS.LibraryDirectoryPath}/MaJu`;
 export const MODEL_DIR = `${ROOT}/models`;
 export async function prepareStorage() {
-  // User explicitly retired XL. Exact paths only: keep the fast model, images and chats.
+  // Explicit user request: erase previously generated image files; never erase models/chats.
+  for (const folder of ['images', 'cloud']) {
+    const path = `${RNFS.LibraryDirectoryPath}/Application Support/MaJuImages/${folder}`;
+    if (await RNFS.exists(path)) await RNFS.unlink(path);
+  }
+  // User explicitly retired XL. Exact paths only: keep the fast model and chats.
   const retiredXL = [
     `${RNFS.LibraryDirectoryPath}/Application Support/MaJuImages/model-realvisxl-5`,
     `${RNFS.CachesDirectoryPath}/maju-xl-2d4973a06f992150c4c52cd7c21c5ad8839b4ad1`,

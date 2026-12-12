@@ -90,3 +90,10 @@ Dieser Ausbau enthält **keine Inpainting-/Bereichskorrektur**. Dafür wäre ein
 Der Nutzer hat RealVisXL auf dem Gerät ausprobiert und berichtet schlechtere Ergebnisse. Daher ist der zuvor beschriebene optionale XL-Modus wieder entfernt: UI, native XL-Pipeline/Bridge, Manifest und zugehörige Manifesttests. Die früheren XL-Abschnitte sind Implementierungshistorie, keine aktuelle Funktionsbeschreibung. RealisticVision5.1 bleibt als Offline-Bildmodell mit bestehenden Parametern verfügbar; Cloudmodus unverändert.
 
 Beim ersten Start des Updates werden ausschließlich der bekannte Modellordner model-realvisxl-5, dessen festgelegter Cache-Downloadordner und der lokale XL-Parameterkey entfernt. Keine Löschung von Ergebnisbildern, Chats, Textmodell oder RealisticVision5.1. Die dauerhafte automatische Apple-Verarbeitungs-/Freigabeprüfung bleibt im Workflow erhalten.
+
+
+## Aktuell: keine automatische Bildspeicherung
+
+Auf expliziten Nutzerauftrag: Offline-PNG wird nur als data-URI im RAM an die Vorschau gegeben; Cloud-PNG-Base64 nur im RAM gehalten. Keine automatisch angelegten Bilddateien mehr. Vorschau bei Hintergrundwechsel, Schließen oder neuem Auftrag verwerfen. Die bisherigen app-eigenen Ordner MaJuImages/images und MaJuImages/cloud werden beim Start des Updates gezielt entfernt. Kein Zugriff auf bereits vom Nutzer nach Fotos/Dateien exportierte Kopien und keine Löschung auf Cloud-Anbieterservern.
+
+Explizites Teilen über native UIActivityViewController mit UIImage direkt im RAM, ohne durch MaJu angelegte temporäre Bilddatei. Empfänger-/Systemdienste können bei bewusstem Export eigene Kopien erstellen; keine forensische RAM-/Systemcache-Löschgarantie. Bildmodelldateien, Downloads, Chats und sonstige Einstellungen sind hiervon nicht betroffen. Cloud-Anbieter können eigene Speicherregeln haben; die App kann deren Aufbewahrung nicht verhindern.

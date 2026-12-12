@@ -1,9 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,Image,Keyboard,KeyboardAvoidingView,Linking,NativeEventEmitter,NativeModules,Platform,Pressable,ScrollView,Share,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState,Image,Keyboard,KeyboardAvoidingView,Linking,NativeEventEmitter,NativeModules,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import * as FS from '@dr.pogodin/react-native-fs';
 import * as SecureStore from 'expo-secure-store';
-const engine=NativeModules.MaJuImages as {status:()=>Promise<boolean>;install:(p:string)=>Promise<boolean>;generate:(p:string,n:string,steps:number,guidance:number,seed:string)=>Promise<string>;cancel:()=>void;remove:()=>Promise<boolean>}|undefined;
+const engine=NativeModules.MaJuImages as {shareImage:(data:string)=>Promise<boolean>;status:()=>Promise<boolean>;install:(p:string)=>Promise<boolean>;generate:(p:string,n:string,steps:number,guidance:number,seed:string)=>Promise<string>;cancel:()=>void;remove:()=>Promise<boolean>}|undefined;
 const MODEL_URL='https://huggingface.co/darkmaniac7/TokForge-RealisticVision-5.1-CoreML-6bit/resolve/ed55e30907cca99fa89521d24a00612688fe3af2/RealisticVision-5.1_palettized_split_einsum_v2_compiled.zip';
 const MODEL_BYTES=916522756;
 const MODEL_PAGE='https://huggingface.co/darkmaniac7/TokForge-RealisticVision-5.1-CoreML-6bit';
@@ -30,7 +30,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
    if(savedLocal){const local=JSON.parse(savedLocal);if(Number.isInteger(local.steps)&&local.steps>=10&&local.steps<=60)setSteps(local.steps);if(Number.isFinite(local.guidance)&&local.guidance>=1&&local.guidance<=12)setGuidance(local.guidance);if(typeof local.seed==='string'&&(!local.seed||(/^\d+$/.test(local.seed)&&Number(local.seed)<=4294967295)))setSeed(local.seed);if(typeof local.negative==='string')setNegative(local.negative.slice(0,2000))}
    setKey(k||'');setInstalled(ok);setLoaded(true);
   }catch(e){fail(e)}})();
-  const app=AppState.addEventListener('change',s=>{if(s!=='active')stop()});
+  const app=AppState.addEventListener('change',s=>{if(s!=='active'){stop();setImage('')}});
   return()=>{mounted.current=false;stop();subscription?.remove();app.remove()};
  },[]);
  const execute=async(task:()=>Promise<void>)=>{
@@ -64,7 +64,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
   Keyboard.dismiss();
   if(!prompt.trim())return;
   const run=()=>void execute(async()=>{
-   setBusy('Bildauftrag vorbereiten …');
+   setImage('');setBusy('Bildauftrag vorbereiten …');
    if(mode==='offline'){
     if(!engine)throw new Error('Native Bildengine fehlt.');
     if(Number.parseInt(String(Platform.Version),10)<17)throw new Error('Offline-Bilder benötigen iOS 17 oder neuer.');
@@ -82,8 +82,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
      const result=await response.json();const b64=result.data?.[0]?.b64_json;
      if(typeof b64!=='string'||b64.length>40_000_000||!/^iVBORw0KGgo[A-Za-z0-9+/=\r\n]*$/.test(b64))throw new Error('Der Dienst muss ein PNG als data[0].b64_json liefern. URL-only-/andere Bildformate werden noch nicht unterstützt.');
      if(cancelled.current)throw new Error('Abgebrochen.');
-     const folder=FS.LibraryDirectoryPath+'/Application Support/MaJuImages/cloud';await FS.mkdir(folder,{NSURLIsExcludedFromBackupKey:true});
-     const path=folder+'/'+Date.now()+'.png';await FS.writeFile(path,b64,'base64');setImage('file://'+path);
+     setImage('data:image/png;base64,'+b64);
     }finally{clearTimeout(timer)}
    }
   });
@@ -119,7 +118,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
 
  {!!busy&&<><ActivityIndicator color="#355c49"/><Text accessibilityLiveRegion="polite" style={s.note}>{busy}</Text>{button('Abbrechen',stop)}</>}
  {!!error&&<Text selectable style={s.error}>{error}</Text>}
- {!!image&&<><Image accessibilityLabel="Erzeugtes Bild" source={{uri:image}} style={s.image} resizeMode="contain"/>{button('Bild teilen / sichern',()=>void Share.share({url:image}).catch(fail),!!busy)}<Text style={s.note}>Das Bild liegt im privaten App-Speicher. Über Teilen kannst du es sichern. Keine automatische Foto-Berechtigung.</Text></>}
+ {!!image&&<><Image accessibilityLabel="Erzeugtes Bild" source={{uri:image}} style={s.image} resizeMode="contain"/>{button('Bild teilen / sichern',()=>void (async()=>{if(!engine)throw new Error('Native Teilen-Funktion fehlt.');await engine.shareImage(image)})().catch(fail),!!busy)}<Text style={s.note}>Keine automatische Dateispeicherung. Die Vorschau bleibt nur im Arbeitsspeicher und verschwindet beim Schließen, Hintergrundwechsel oder nächsten Bildauftrag. Nur über „Bild teilen / sichern“ kannst du eine Kopie bewusst exportieren.</Text></>}
  </ScrollView><View style={s.footer}>
  <Pressable accessibilityRole="button" accessibilityLabel="Tastatur schließen" onPress={()=>Keyboard.dismiss()} style={s.dismiss}><Text style={s.dismissText}>Tastatur schließen ⌄</Text></Pressable>
  {button(busy?'Abbrechen':'Bild erzeugen',busy?stop:generate,!busy&&(!prompt.trim()||!loaded||(mode==='offline'&&!installed)))}
