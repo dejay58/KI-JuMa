@@ -1,14 +1,12 @@
+import {purgeImageStorage} from './imagePrivacy';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import * as SecureStore from 'expo-secure-store';
 import type {Chat} from './types';
 export const ROOT = `${RNFS.LibraryDirectoryPath}/MaJu`;
 export const MODEL_DIR = `${ROOT}/models`;
 export async function prepareStorage() {
-  // Explicit user request: erase previously generated image files; never erase models/chats.
-  for (const folder of ['images', 'cloud']) {
-    const path = `${RNFS.LibraryDirectoryPath}/Application Support/MaJuImages/${folder}`;
-    if (await RNFS.exists(path)) await RNFS.unlink(path);
-  }
+  // Delete and independently re-scan only known generated-image directories.
+  await purgeImageStorage();
   // User explicitly retired XL. Exact paths only: keep the fast model and chats.
   const retiredXL = [
     `${RNFS.LibraryDirectoryPath}/Application Support/MaJuImages/model-realvisxl-5`,

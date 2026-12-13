@@ -97,3 +97,10 @@ Beim ersten Start des Updates werden ausschließlich der bekannte Modellordner m
 Auf expliziten Nutzerauftrag: Offline-PNG wird nur als data-URI im RAM an die Vorschau gegeben; Cloud-PNG-Base64 nur im RAM gehalten. Keine automatisch angelegten Bilddateien mehr. Vorschau bei Hintergrundwechsel, Schließen oder neuem Auftrag verwerfen. Die bisherigen app-eigenen Ordner MaJuImages/images und MaJuImages/cloud werden beim Start des Updates gezielt entfernt. Kein Zugriff auf bereits vom Nutzer nach Fotos/Dateien exportierte Kopien und keine Löschung auf Cloud-Anbieterservern.
 
 Explizites Teilen über native UIActivityViewController mit UIImage direkt im RAM, ohne durch MaJu angelegte temporäre Bilddatei. Empfänger-/Systemdienste können bei bewusstem Export eigene Kopien erstellen; keine forensische RAM-/Systemcache-Löschgarantie. Bildmodelldateien, Downloads, Chats und sonstige Einstellungen sind hiervon nicht betroffen. Cloud-Anbieter können eigene Speicherregeln haben; die App kann deren Aufbewahrung nicht verhindern.
+
+
+## Sichtbare Löschkontrolle
+
+Die Bildansicht zeigt einen Live-Prüfbericht mit Anzahl/Bytes/Zeitpunkt für die zwei bekannten MaJu-Bildordner images und cloud, inklusive Unterordnern. „Erneut prüfen“ scannt neu. „Bildreste löschen und prüfen“ verwirft die aktuelle RAM-Vorschau, löscht exakt diese zwei Verzeichnisse und scannt anschließend unabhängig erneut. Erst ein erfolgreicher Nullbefund erzeugt die grüne0-Dateien-Anzeige. Lesefehler, unerwartete Pfade und fehlgeschlagene Nachprüfung werden nicht als erfolgreiche Löschung ausgegeben. Startup nutzt dieselbe geprüfte Routine.
+
+Keine Aussage über beliebige Dateien außerhalb dieses klar bezeichneten Bereichs: Modelle, Chats, exportierte Fotos/Dateien, Cloudanbieter, Systemcaches und Backups werden nicht untersucht/gelöscht. Kein forensischer Löschbeweis. Bericht wird nicht hochgeladen oder als Datei gespeichert. Sechs neue Tests prüfen Rekursion, Lösch-Allowlist, Fehlerverhalten, fehlgeschlagene Löschverifikation und Pfadabweichungen.

@@ -1,3 +1,4 @@
+import {inspectImageStorage,purgeImageStorage,type ImagePrivacyReport} from './imagePrivacy';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,Image,Keyboard,KeyboardAvoidingView,Linking,NativeEventEmitter,NativeModules,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ const MODEL_PAGE='https://huggingface.co/darkmaniac7/TokForge-RealisticVision-5.
 const LOCAL_SETTINGS='maju.images.realisticvision.v1';
 const SETTINGS='maju.images.settings.v1',KEY='maju.images.key.v1';
 export default function ImageStudio({onClose}:{onClose:()=>void}){
+ const [privacy,setPrivacy]=useState<ImagePrivacyReport|null>(null),[privacyError,setPrivacyError]=useState('');
  const [steps,setSteps]=useState(30),[guidance,setGuidance]=useState(7),[seed,setSeed]=useState('');
  const [mode,setMode]=useState<'offline'|'cloud'>('offline'),[prompt,setPrompt]=useState(''),[negative,setNegative]=useState('blurry, low quality, distorted face, deformed, extra limbs, watermark, text');
  const [installed,setInstalled]=useState(false),[busy,setBusy]=useState(''),[image,setImage]=useState(''),[error,setError]=useState('');
@@ -19,6 +21,7 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
  const stop=()=>{cancelled.current=true;if(download.current!==undefined)FS.stopDownload(download.current);abort.current?.abort();engine?.cancel()};
  useEffect(()=>{
   mounted.current=true;
+  void inspectImageStorage().then(report=>{if(mounted.current){setPrivacy(report);setPrivacyError('')}}).catch(e=>{if(mounted.current){setPrivacy(null);setPrivacyError(e instanceof Error?e.message:String(e))}});
   let subscription:{remove:()=>void}|undefined;
   if(engine)subscription=new NativeEventEmitter(NativeModules.MaJuImages).addListener('MaJuImageProgress',(text:string)=>{if(mounted.current)setBusy(text)});
   void (async()=>{try{
@@ -37,6 +40,12 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
   if(running.current)return;running.current=true;cancelled.current=false;setError('');
   try{await task()}catch(e){fail(e)}finally{running.current=false;download.current=undefined;abort.current=undefined;if(mounted.current)setBusy('')}
  };
+ const checkPrivacy=(erase=false)=>void execute(async()=>{
+  setPrivacy(null);setPrivacyError('');setBusy(erase?'Bildreste löschen und nachprüfen …':'Bildordner prüfen …');
+  if(erase)setImage('');
+  try{setPrivacy(await (erase?purgeImageStorage():inspectImageStorage()))}
+  catch(e){setPrivacyError(e instanceof Error?e.message:String(e));throw e}
+ });
  const install=()=>Alert.alert('Offline-Bildmodell herunterladen?', 'Download: ca. 917 MB. Bitte mindestens 6 GB freien Speicher und WLAN verwenden. Modell: Realistic Vision 5.1, 6-Bit Core ML (Basis SD 1.5). Die Modelllizenz (CreativeML Open RAIL-M) und Nutzungsbeschränkungen gelten. Erst nach Download und SHA-256-Prüfung wird installiert.',[
   {text:'Abbrechen',style:'cancel'},
   {text:'Lizenz ansehen',onPress:()=>void Linking.openURL(MODEL_PAGE)},
@@ -90,6 +99,13 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
  };
  const button=(title:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={action} style={[s.button,disabled&&{opacity:.4}]}><Text style={s.buttonText}>{title}</Text></Pressable>;
  return <SafeAreaView style={s.page}><View style={s.header}><Text style={s.title}>Deine Bilder.</Text>{button('Schließen',onClose,!!busy)}</View><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView style={{flex:1}} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'}>
+ <View style={s.privacyCard}>
+ <Text style={s.label}>BILDSPEICHER · LOKALE KONTROLLE</Text>
+ {privacy?<><Text accessibilityLiveRegion="polite" style={privacy.files===0?s.verified:s.error}>{privacy.files===0?'✓ 0 Dateien in MaJus bisherigen Bildordnern':`⚠ ${privacy.files} gespeicherte Dateien · ${privacy.bytes} Bytes`}</Text><Text style={s.note}>Tatsächlich geprüft: {new Date(privacy.checkedAt).toLocaleString('de-AT')}. Umfang: app-interne Ordner „images“ und „cloud“ einschließlich Unterordnern.</Text></>:<Text accessibilityLiveRegion="polite" style={privacyError?s.error:s.note}>{privacyError?'Prüfung nicht bestätigt: '+privacyError:'Noch kein bestätigtes Prüfergebnis.'}</Text>}
+ <Text style={s.note}>Neue Vorschauen werden nicht automatisch als Dateien gespeichert. „0 Dateien“ ist kein Nachweis über Fotos, Dateien-Exporte, Gerätebackups, Systemcaches oder Cloud-Anbieter und keine forensische Löschgarantie.</Text>
+ {button('Erneut prüfen',()=>checkPrivacy(false),!!busy)}
+ {button('Bildreste löschen und prüfen',()=>checkPrivacy(true),!!busy)}
+ </View>
  <Text style={s.note}>Realistic Vision 5.1 · neuer Fotorealismus-Kandidat fürs iPhone 16 Pro; Bildqualität und Stabilität noch nicht auf deinem Gerät bestätigt. Der Chat ist währenddessen entladen. Kein automatischer Cloud-Fallback.</Text>
  <View style={s.row}>{button(mode==='offline'?'● Offline':'Offline',()=>setMode('offline'),!!busy)}{button(mode==='cloud'?'● Cloud':'Cloud',()=>setMode('cloud'),!!busy)}</View>
  {mode==='offline'?<><Text style={s.label}>REALISTIC VISION 5.1 · FOTOREALISMUS · 512 × 512</Text><Text style={s.note}>{steps} Schritte · einmaliger Download ca. 917 MB · Porträts zunächst als einzelne Person mit klar beschriebenem Licht und Hintergrund testen. App geöffnet lassen. Keine zusätzliche App-Inhaltsfilterung; Modelllizenz gilt.</Text>{!engine&&<Text style={s.error}>Native Engine fehlt. Dies benötigt einen neuen iOS-Build, nicht Expo Go.</Text>}{button(installed?'Bildmodell installiert':'Bildmodell herunterladen',install,!!busy||installed||!loaded||!engine)}{installed&&button('Bildmodell vom Gerät löschen',()=>Alert.alert('Bildmodell löschen?','Erzeugte Bilder bleiben erhalten.',[{text:'Abbrechen',style:'cancel'},{text:'Löschen',style:'destructive',onPress:()=>void execute(async()=>{setBusy('Bildmodell löschen …');await engine?.remove();setInstalled(false)})}]),!!busy)}</>:<>
@@ -124,4 +140,4 @@ export default function ImageStudio({onClose}:{onClose:()=>void}){
  {button(busy?'Abbrechen':'Bild erzeugen',busy?stop:generate,!busy&&(!prompt.trim()||!loaded||(mode==='offline'&&!installed)))}
  </View></KeyboardAvoidingView></SafeAreaView>;
 }
-const s=StyleSheet.create({footer:{paddingHorizontal:22,paddingBottom:6,borderTopWidth:1,borderColor:'#dce2d4',backgroundColor:'#f7f6f2'},dismiss:{minHeight:44,alignItems:'center',justifyContent:'center'},dismissText:{fontSize:14,fontWeight:'600',color:'#355c49'},page:{flex:1,backgroundColor:'#f7f6f2'},header:{padding:20,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},title:{fontFamily:Platform.OS==='ios'?'Georgia':'serif',fontSize:28,color:'#25322b'},body:{padding:22,paddingBottom:60},row:{flexDirection:'row',gap:12},label:{fontSize:10,letterSpacing:1.1,color:'#355c49',marginTop:22,marginBottom:8},note:{fontSize:12,lineHeight:19,color:'#798273',marginVertical:10},input:{backgroundColor:'#fffefa',borderWidth:1,borderColor:'#dce2d4',borderRadius:12,padding:14,fontSize:15,color:'#25322b'},button:{backgroundColor:'#355c49',padding:13,borderRadius:12,minHeight:44,marginVertical:8},buttonText:{color:'white',textAlign:'center',fontWeight:'600'},error:{color:'#9b3636',fontSize:13,lineHeight:20,marginVertical:12},image:{width:'100%',aspectRatio:1,borderRadius:16,marginTop:20}});
+const s=StyleSheet.create({privacyCard:{padding:15,borderWidth:1,borderColor:'#dce2d4',borderRadius:14,marginBottom:15},verified:{fontSize:15,lineHeight:22,fontWeight:'600',color:'#355c49'},footer:{paddingHorizontal:22,paddingBottom:6,borderTopWidth:1,borderColor:'#dce2d4',backgroundColor:'#f7f6f2'},dismiss:{minHeight:44,alignItems:'center',justifyContent:'center'},dismissText:{fontSize:14,fontWeight:'600',color:'#355c49'},page:{flex:1,backgroundColor:'#f7f6f2'},header:{padding:20,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},title:{fontFamily:Platform.OS==='ios'?'Georgia':'serif',fontSize:28,color:'#25322b'},body:{padding:22,paddingBottom:60},row:{flexDirection:'row',gap:12},label:{fontSize:10,letterSpacing:1.1,color:'#355c49',marginTop:22,marginBottom:8},note:{fontSize:12,lineHeight:19,color:'#798273',marginVertical:10},input:{backgroundColor:'#fffefa',borderWidth:1,borderColor:'#dce2d4',borderRadius:12,padding:14,fontSize:15,color:'#25322b'},button:{backgroundColor:'#355c49',padding:13,borderRadius:12,minHeight:44,marginVertical:8},buttonText:{color:'white',textAlign:'center',fontWeight:'600'},error:{color:'#9b3636',fontSize:13,lineHeight:20,marginVertical:12},image:{width:'100%',aspectRatio:1,borderRadius:16,marginTop:20}});
